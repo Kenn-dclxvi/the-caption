@@ -1,5 +1,7 @@
 """Broker cash is inside the investment account, outside the market return series."""
 import json
+import re
+import sys
 
 import pytest
 
@@ -77,17 +79,50 @@ def test_account_transfers_preserve_gain_and_daily_monthly_totals(tmp_path, mark
             assert s.total_profit_loss_jpy == 1_000_000
             assert s.total_profit_loss_pct == pytest.approx(100 / basis * 100)
             vm = SummaryViewModel(s)
-            assert vm.exposure_width_pct + vm.cash_width_pct + vm.safe_ratio_pct == pytest.approx(100)
+            assert vm.account_width_pct + vm.safe_ratio_pct == pytest.approx(100)
+            assert vm.account_width_pct * vm.gold_share / 100 == pytest.approx(10)
+            assert vm.fmt_account_value == f"{(market + cash) * 10000:,}"
 
     vm = SummaryViewModel(summary)
     daily = V4MonolithicViewModel(ledger, {}, summary_vm=vm)
     assert [r.name for r in daily.exposure_rows] == ["Sample"]
     assert [r.name for r in daily.cash_equivalent_rows] == ["Broker balance"]
     assert [r.name for r in daily.iron_bank_rows] == ["Outside"]
-    for html in [V4ContentRenderer().render(daily), MonthlyRenderer().render_v4({}, vm)]:
-        assert "Cash Equivalents" in html and "Account Total" in html
+    daily_html = V4ContentRenderer().render(daily)
+    assert "10,000,000" in daily_html
+    assert daily_html.index("Sample") < daily_html.index("Broker balance") < daily_html.rindex("Iron Bank")
+    for html in [daily_html, MonthlyRenderer().render_v4({}, vm)]:
+        assert "Cash Equivalents" not in html
+        assert html.index("Account Total") < html.index("Iron Bank") < html.index("Total Return")
         assert f"{(market + cash) * 10000:,}" in html and "+1,000,000" in html
-        assert "10,000,000" in html and "Iron Bank" in html
+
+
+@pytest.mark.parametrize("cash,label,amount", [(None, "Exposure", "6,000,000"),
+                                               (0, "Account Total", "6,000,000"),
+                                               (100, "Account Total", "7,000,000")])
+def test_mail_keeps_one_three_column_summary(tmp_path, monkeypatch, cash, label, amount):
+    # conftest stubs Jinja. Exercise the actual email template as well as the fallback above.
+    monkeypatch.delitem(sys.modules, "jinja2", raising=False)
+    from jinja2 import Template
+    monkeypatch.setattr("src.app.renderer.v4_content_renderer.Template", Template)
+    ledger = ledger_for(tmp_path, 600, cash, 300, 600)
+    summary = SummaryViewModel(ShadowLedgerAdapter().to_legacy_ledger(ledger).summary)
+    daily = V4ContentRenderer().render(V4MonolithicViewModel(ledger, {}, summary_vm=summary))
+    monthly = MonthlyRenderer().render_v4({}, summary)
+    for html in (daily, monthly):
+        table = html[html.index("<table"):html.index("</table>")]
+        assert table.count("<tr>") == 1 and table.count("<td ") == 3
+        assert re.findall(r'<td style="width:(\d+)%', table) == ["33", "34", "33"]
+        assert re.findall(r"<div [^>]*>([^<]+)</div>", table) == [
+            label, amount, "Iron Bank", "3,000,000", "Total Return", summary.fmt_total_pl
+        ]
+        assert "Cash Equivalents" not in html
+        assert html.index("Safe Ratio") < html.index("<table")
+    assert daily.index("</table>") < daily.index("Total Net Assets") < daily.index("YTD")
+    if cash is not None:
+        assert daily.count("Broker balance") == 1
+        assert daily.index("Sample") < daily.index("Broker balance") < daily.rindex("Iron Bank")
+        assert daily.rindex("Iron Bank") < daily.index("Outside")
 
 
 def test_legacy_without_cash_observation_keeps_previous_semantics(tmp_path):

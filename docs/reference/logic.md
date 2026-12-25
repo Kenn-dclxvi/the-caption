@@ -95,9 +95,9 @@ v4.3 の日次処理は、外部CSVの鮮度ではなく `ShadowLedger` の評�
 
 V4 の日次コンテキストは常に確定論的に生成する。LLM 呼び出しは日次フローから廃止された（`#267`）。`-u` フラグで既存キャッシュを再利用する場合を除き、毎回 `build_deterministic_daily_context()` が呼ばれる。
 
-[口座内残高が明示された場合](../adr/ADR-0009-account-cash.md)、日次と月次の冒頭は Safe Ratio、3区分の構成比、Exposure / Cash Equivalents、Account Total / Iron Bank、Total Net Assets、Total Return の順に示す。日次の明細も市場資産、口座内残高、口座外の備えに分ける。
+日次と月次のメールは Safe Ratio と構成比の下に、従来の1行3列で要約を置く。[口座内残高が明示された場合](../adr/ADR-0009-account-cash.md) は左列を **Account Total**（市場資産と短期金融資産の合計）、中央を **Iron Bank**、右列を **Total Return** とする。構成比の左側も口座合計を使用し、金色部分はそのうちの利益を示す。旧形式では左列と構成比に従来どおり Exposure を使う。
 
-従来の2区分では V4 Monolithic UI は v3 Fortress / Collection の主要メトリクスを復元する。防衛ブロックでは `Safe Ratio` の後に `Exposure / Iron Bank / Total Return` を置き、その下に `Total Net Assets` と `YTD / MTD / WTD` を1行、`DAY` を別行で表示する。Unified Ledger の各資産行は `YTD / MTD / WTD` を1行、`DAY` を別行で表示し、Exposure 側の補助指標は `UNITS / PRICE` のみを表示する。
+日次では要約の下に従来どおり `Total Net Assets` を置き、`YTD / MTD / WTD` を1行、`DAY` を別行で表示する。市場資産の明細には `UNITS / PRICE` と期間別騰落を表示する。短期金融資産は口座明細の末尾に名称と金額を1回だけ表示する。Iron Bank の明細には口座外の資産だけを載せる。
 
 ### V4 Total WTD/MTD/YTD Aggregation
 

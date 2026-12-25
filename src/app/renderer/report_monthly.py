@@ -42,7 +42,7 @@ class MonthlyRenderer(BaseRenderer):
 
         <div style="margin-bottom: 24px; width: 100%;">
             <div style="width: 100%; height: 12px; background-color: #f1f5f9; overflow: hidden; display: flex;">
-                <div style="width: {summary_vm.exposure_width_pct}%; display: flex;">
+                <div style="width: {summary_vm.account_width_pct}%; display: flex;">
                     <div style="width: {summary_vm.slate_share}%; background-color: {self.c_slate};"></div>
                     <div style="width: {summary_vm.gold_share}%; background-color: {self.c_gold};"></div> 
                 </div>
@@ -54,8 +54,8 @@ class MonthlyRenderer(BaseRenderer):
         <table border="0" cellpadding="0" cellspacing="0" style="width: 100%;">
             <tr>
                 <td style="width: 33%; vertical-align: top;">
-                    <div style="{s_metric_label}">Exposure</div>
-                    <div style="{s_metric_val}"><span style="white-space: nowrap;">{summary_vm.fmt_exposure}</span></div>
+                    <div style="{s_metric_label}">{summary_vm.account_label}</div>
+                    <div style="{s_metric_val}"><span style="white-space: nowrap;">{summary_vm.fmt_account_value}</span></div>
                 </td>
                 <td style="width: 34%; vertical-align: top; text-align: center;">
                     <div style="{s_metric_label}">Iron Bank</div>
@@ -146,15 +146,7 @@ class MonthlyRenderer(BaseRenderer):
 
     def __render_v4_safe_ratio(self, summary_vm: SummaryViewModel) -> str:
         safe_ratio = escape(summary_vm.fmt_safe_ratio)
-        if summary_vm.has_cash_equivalents:
-            return f"""
-            <div style="margin-bottom:44px;">
-              <div style="font-size:18px; color:{self.c_slate}; letter-spacing:0.15em; text-transform:uppercase;">Safe Ratio</div>
-              <div style="font-size:60px; font-weight:100; color:{self.c_ink}; margin-bottom:24px;">{safe_ratio}</div>
-              {self.render_account_balances(summary_vm, summary_vm.fmt_total_pl)}
-            </div>
-            """
-        exposure = escape(summary_vm.fmt_exposure)
+        account = escape(summary_vm.fmt_account_value)
         iron_bank = escape(summary_vm.fmt_iron_bank)
         total_return = escape(summary_vm.fmt_total_pl)
         return f"""
@@ -167,7 +159,7 @@ class MonthlyRenderer(BaseRenderer):
           </div>
           <div style="margin-bottom:24px; width:100%;">
             <div style="width:100%; height:12px; background-color:#f1f5f9; overflow:hidden; display:flex;">
-              <div style="width:{summary_vm.exposure_width_pct}%; display:flex;">
+              <div style="width:{summary_vm.account_width_pct}%; display:flex;">
                 <div style="width:{summary_vm.slate_share}%; background-color:{self.c_slate};"></div>
                 <div style="width:{summary_vm.gold_share}%; background-color:{self.c_gold};"></div>
               </div>
@@ -178,8 +170,8 @@ class MonthlyRenderer(BaseRenderer):
           <table border="0" cellpadding="0" cellspacing="0" style="width:100%;">
             <tr>
               <td style="width:33%; vertical-align:top;">
-                <div style="font-size:11px; color:{self.c_slate}; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:4px;">Exposure</div>
-                <div style="font-size:20px; color:{self.c_ink}; font-weight:200; letter-spacing:-0.02em;">{exposure}</div>
+                <div style="font-size:11px; color:{self.c_slate}; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:4px;">{summary_vm.account_label}</div>
+                <div style="font-size:20px; color:{self.c_ink}; font-weight:200; letter-spacing:-0.02em;">{account}</div>
               </td>
               <td style="width:34%; vertical-align:top; text-align:center;">
                 <div style="font-size:11px; color:{self.c_slate}; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:4px;">Iron Bank</div>

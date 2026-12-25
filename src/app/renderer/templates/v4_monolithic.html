@@ -20,12 +20,9 @@
         <div style="font-size:60px; font-weight:100; color:{{ c_ink }}; line-height:1.0; letter-spacing:-0.04em; margin-left:-2px;">{{ vm.fmt_safe_ratio }}</div>
       </div>
 
-      {% if balances %}
-      {{ balances }}
-      {% else %}
       <div style="margin-bottom:24px; width:100%;">
         <div style="width:100%; height:12px; background-color:#f1f5f9; overflow:hidden; display:flex;">
-          <div style="width:{{ vm.exposure_width_pct }}%; display:flex;">
+          <div style="width:{{ vm.account_width_pct }}%; display:flex;">
             <div style="width:{{ vm.slate_share }}%; background-color:{{ c_slate }};"></div>
             <div style="width:{{ vm.gold_share }}%; background-color:{{ c_gold }};"></div>
           </div>
@@ -37,8 +34,8 @@
       <table border="0" cellpadding="0" cellspacing="0" style="width:100%; margin-bottom:48px;">
         <tr>
           <td style="width:33%; vertical-align:top;">
-            <div style="font-size:11px; color:{{ c_slate }}; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:4px;">Exposure</div>
-            <div style="font-size:20px; color:{{ c_ink }}; font-weight:200; letter-spacing:-0.02em;">{{ vm.fmt_exposure }}</div>
+            <div style="font-size:11px; color:{{ c_slate }}; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:4px;">{{ vm.account_label }}</div>
+            <div style="font-size:20px; color:{{ c_ink }}; font-weight:200; letter-spacing:-0.02em;">{{ vm.fmt_account_value }}</div>
           </td>
           <td style="width:34%; vertical-align:top; text-align:center;">
             <div style="font-size:11px; color:{{ c_slate }}; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:4px;">Iron Bank</div>
@@ -50,13 +47,10 @@
           </td>
         </tr>
       </table>
-      {% endif %}
 
       <div style="border-left:1px solid {{ c_silver }}; padding-left:32px; margin-left:4px; margin-bottom:24px;">
-        {% if not balances %}
         <div style="font-size:13px; color:{{ c_slate }}; letter-spacing:0.15em; margin-bottom:6px; font-weight:300; text-transform:uppercase;">Total Net Assets</div>
         <div style="font-size:40px; font-weight:100; color:{{ c_ink }}; margin-bottom:16px; line-height:1.0; letter-spacing:-0.02em; margin-left:-2px;">{{ vm.fmt_total_net_assets }}</div>
-        {% endif %}
         <div style="font-size:12px; font-weight:300; letter-spacing:0.05em; color:{{ c_slate }}; line-height:1.8;">
           <span style="white-space:nowrap; color:{{ c_slate }};"><span style="color:{{ c_slate }};">YTD</span>&nbsp;&nbsp;<span style="color:{{ c_slate }};">{{ vm.ytd_anchor }}</span></span>&nbsp;&nbsp;&nbsp;&nbsp;
           <span style="white-space:nowrap; color:{{ c_slate }};"><span style="color:{{ c_slate }};">MTD</span>&nbsp;&nbsp;<span style="color:{{ c_slate }};">{{ vm.total_mtd }}</span></span>&nbsp;&nbsp;&nbsp;&nbsp;
@@ -67,11 +61,11 @@
     </div>
 
     <div style="margin-bottom:60px;">
-      <div style="font-size:18px; color:{{ c_slate }}; letter-spacing:0.15em; margin-bottom:24px; text-transform:uppercase; font-weight:300; line-height:1.4;">Exposure</div>
+      <div style="font-size:18px; color:{{ c_slate }}; letter-spacing:0.15em; margin-bottom:24px; text-transform:uppercase; font-weight:300; line-height:1.4;">{{ "Account" if vm.cash_equivalent_rows else "Exposure" }}</div>
       <div style="border-left:1px solid {{ c_silver }}; padding-left:32px; margin-left:4px;">
         {% for row in vm.exposure_rows %}
         <div style="margin-bottom:60px;">
-          <div style="font-size:13px; color:{{ c_slate }}; letter-spacing:0.15em; margin-bottom:6px; font-weight:300; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; width:100%;">{{ row.name }}</div>
+          <div style="font-size:13px; color:{{ c_slate }}; letter-spacing:0.15em; margin-bottom:6px; font-weight:300; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; width:100%;">{{ row.name | e }}</div>
           <div style="font-size:40px; font-weight:100; color:{{ row.value_color }}; margin-bottom:16px; line-height:1.0; letter-spacing:-0.02em; margin-left:-2px;">{{ row.fmt_value }}</div>
           <div style="width:100%; height:2px; background-color:#f1f5f9; margin-bottom:16px;">
             <div style="width:{{ row.share_pct }}%; height:2px; background-color:{{ c_slate }};"></div>
@@ -100,15 +94,7 @@
           {% endif %}
         </div>
         {% endfor %}
-      </div>
-    </div>
-
-    {% for label, rows in [("Cash Equivalents", vm.cash_equivalent_rows), ("Iron Bank", vm.iron_bank_rows)] %}
-    {% if rows or label == "Iron Bank" %}
-    <div style="margin-bottom:60px;">
-      <div style="font-size:18px; color:{{ c_slate }}; letter-spacing:0.15em; margin-bottom:24px; text-transform:uppercase; font-weight:300; line-height:1.4;">{{ label }}</div>
-      <div style="border-left:1px solid {{ c_silver }}; padding-left:32px; margin-left:4px;">
-        {% for row in rows %}
+        {% for row in vm.cash_equivalent_rows %}
         <div style="margin-bottom:60px;">
           <div style="font-size:13px; color:{{ c_slate }}; letter-spacing:0.15em; margin-bottom:6px; font-weight:300; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; width:100%;">{{ row.name | e }}</div>
           <div style="font-size:40px; font-weight:100; color:{{ row.value_color }}; margin-bottom:16px; line-height:1.0; letter-spacing:-0.02em; margin-left:-2px;">{{ row.fmt_value }}</div>
@@ -117,8 +103,18 @@
       </div>
     </div>
 
-    {% endif %}
-    {% endfor %}
+    <div style="margin-bottom:60px;">
+      <div style="font-size:18px; color:{{ c_slate }}; letter-spacing:0.15em; margin-bottom:24px; text-transform:uppercase; font-weight:300; line-height:1.4;">Iron Bank</div>
+      <div style="border-left:1px solid {{ c_silver }}; padding-left:32px; margin-left:4px;">
+        {% for row in vm.iron_bank_rows %}
+        <div style="margin-bottom:60px;">
+          <div style="font-size:13px; color:{{ c_slate }}; letter-spacing:0.15em; margin-bottom:6px; font-weight:300; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; width:100%;">{{ row.name | e }}</div>
+          <div style="font-size:40px; font-weight:100; color:{{ row.value_color }}; margin-bottom:16px; line-height:1.0; letter-spacing:-0.02em; margin-left:-2px;">{{ row.fmt_value }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
     <div style="margin-top:60px; border-top:1px solid #f8fafc; padding-top:24px;">
       <p style="margin:0; font-size:9px; color:{{ c_silver }}; letter-spacing:0.1em; text-transform:uppercase;">{{ vm.footer_label }}</p>
     </div>

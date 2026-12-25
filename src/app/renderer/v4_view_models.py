@@ -208,8 +208,12 @@ class V4MonolithicViewModel:
         return self.__summary_vm.fmt_safe_ratio if self.__summary_vm else "---"
 
     @property
-    def fmt_exposure(self) -> str:
-        return self.__summary_vm.fmt_exposure if self.__summary_vm else "---"
+    def account_label(self) -> str:
+        return self.__summary_vm.account_label if self.__summary_vm else "Exposure"
+
+    @property
+    def fmt_account_value(self) -> str:
+        return self.__summary_vm.fmt_account_value if self.__summary_vm else "---"
 
     @property
     def fmt_iron_bank(self) -> str:
@@ -236,8 +240,8 @@ class V4MonolithicViewModel:
         return self.__summary_vm.total_wtd if self.__summary_vm else "---"
 
     @property
-    def exposure_width_pct(self) -> float:
-        return self.__summary_vm.exposure_width_pct if self.__summary_vm else 0.0
+    def account_width_pct(self) -> float:
+        return self.__summary_vm.account_width_pct if self.__summary_vm else 0.0
 
     @property
     def slate_share(self) -> float:
@@ -277,10 +281,6 @@ class V4MonolithicViewModel:
     @property
     def exposure_rows(self) -> List[V4LedgerRowViewModel]:
         return self.__rows
-
-    @property
-    def summary_vm(self) -> Optional[SummaryViewModel]:
-        return self.__summary_vm
 
     @property
     def cash_equivalent_rows(self) -> List[V4LedgerRowViewModel]:

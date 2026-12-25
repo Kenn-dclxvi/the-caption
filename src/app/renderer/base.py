@@ -1,4 +1,3 @@
-from html import escape
 from typing import Dict, Final
 from jinja2 import Template
 from src.config.settings import APP_NAME, VERSION
@@ -43,42 +42,6 @@ class BaseRenderer:
     def c_dawn(self) -> str:
         return self.__c_dawn
 
-    def render_account_balances(self, summary: SummaryViewModel, total_return: str) -> str:
-        """Shared by the daily and monthly v4 emails when three balances are known."""
-        def cell(label: str, amount: str, align: str) -> str:
-            return (
-                f'<td style="width:50%; vertical-align:top; text-align:{align}; padding-bottom:16px;">'
-                f'<div style="font-size:11px; color:{self.c_slate}; letter-spacing:0.04em; '
-                f'text-transform:uppercase; margin-bottom:4px;">{label}</div>'
-                f'<div style="font-size:20px; font-weight:200; color:{self.c_ink};">{escape(amount)}</div></td>'
-            )
-
-        return f"""
-          <div style="display:flex; height:12px; margin-bottom:24px;">
-            <div style="width:{summary.exposure_width_pct}%; background-color:{self.c_slate};"></div>
-            <div style="width:{summary.cash_width_pct}%; background-color:{self.c_ink};"></div>
-            <div style="width:{summary.safe_ratio_pct}%; background-color:{self.c_silver};"></div>
-          </div>
-          <table border="0" cellpadding="0" cellspacing="0" style="width:100%; table-layout:fixed;">
-            <tr>
-              {cell("Exposure", summary.fmt_exposure, "left")}
-              {cell("Cash Equivalents", summary.fmt_cash_equivalents, "right")}
-            </tr>
-            <tr>
-              {cell("Account Total", summary.fmt_account_value, "left")}
-              {cell("Iron Bank", summary.fmt_iron_bank, "right")}
-            </tr>
-          </table>
-          <div style="border-left:1px solid {self.c_silver}; padding:0 0 12px 32px; margin:16px 0 0 4px;">
-            <div style="font-size:13px; color:{self.c_slate}; letter-spacing:0.15em; text-transform:uppercase;">Total Net Assets</div>
-            <div style="font-size:40px; font-weight:100; letter-spacing:-0.02em; color:{self.c_ink};">{summary.fmt_total_assets}</div>
-            <div style="font-size:11px; color:{self.c_slate}; text-transform:uppercase; margin-top:8px;">
-              Total Return
-              <span style="font-size:20px; font-weight:200; margin-left:12px; color:{summary.total_pl_color};">{escape(total_return)}</span>
-            </div>
-          </div>
-        """
-
     def render_safe_ratio_section(self, summary_vm: SummaryViewModel) -> str:
         return Template("""<div style="margin-bottom: 60px;">
                     <div style="margin-bottom: 24px;">
@@ -89,7 +52,7 @@ class BaseRenderer:
                     </div>
                     <div style="margin-bottom: 24px; width: 100%;">
                         <div style="width: 100%; height: 12px; background-color: #f1f5f9; overflow: hidden; display: flex;">
-                            <div style="width: {{ sum.exposure_width_pct }}%; display: flex;">
+                            <div style="width: {{ sum.account_width_pct }}%; display: flex;">
                                 <div style="width: {{ sum.slate_share }}%; background-color: {{ c_slate }};"></div>
                                 <div style="width: {{ sum.gold_share }}%; background-color: {{ c_gold }};"></div>
                             </div>
@@ -100,8 +63,8 @@ class BaseRenderer:
                     <table border="0" cellpadding="0" cellspacing="0" style="width: 100%;">
                         <tr>
                             <td style="width: 33%; vertical-align: top;">
-                                <div style="font-size: 11px; color: {{ c_slate }}; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 4px;">Exposure</div>
-                                <div style="font-size: 20px; color: {{ c_ink }}; font-weight: 200; letter-spacing: -0.02em;">{{ sum.fmt_exposure }}</div>
+                                <div style="font-size: 11px; color: {{ c_slate }}; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 4px;">{{ sum.account_label }}</div>
+                                <div style="font-size: 20px; color: {{ c_ink }}; font-weight: 200; letter-spacing: -0.02em;">{{ sum.fmt_account_value }}</div>
                             </td>
                             <td style="width: 34%; vertical-align: top; text-align: center;">
                                 <div style="font-size: 11px; color: {{ c_slate }}; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 4px;">Iron Bank</div>
