@@ -183,9 +183,17 @@ class MonthlyEngine:
         year_month = str(end_metrics.get("target_date", ""))[:7]
         start_total = float(start_metrics.get("total_value_jpy") or 0)
         end_total = float(end_metrics.get("total_value_jpy") or 0)
-        total_assets = int(end_total)
-        exposure = int(float(end_metrics.get("market_units_value_jpy") or 0))
-        iron_bank = int(float(end_metrics.get("absolute_amount_value_jpy") or 0))
+        cash_equivalents = end_metrics.get("cash_equivalents_jpy")
+        if cash_equivalents is None:
+            total_assets = int(end_total)
+            exposure = int(float(end_metrics.get("market_units_value_jpy") or 0))
+            iron_bank = int(float(end_metrics.get("absolute_amount_value_jpy") or 0))
+        else:
+            exposure = end_metrics["exposure_jpy"]
+            iron_bank = end_metrics["iron_bank_jpy"]
+            if any(type(n) is not int or n < 0 for n in (exposure, cash_equivalents, iron_bank)):
+                raise ValueError("Invalid balance in daily metrics")
+            total_assets = exposure + cash_equivalents + iron_bank
         safe_ratio_pct = (iron_bank / total_assets * 100) if total_assets else 0.0
         damper_coef = (exposure / total_assets) if total_assets else 0.0
         total_diff = int(end_total - start_total)
@@ -196,7 +204,10 @@ class MonthlyEngine:
 
         raw_total_return = self.__coerce_float(end_metrics.get("total_return_jpy"))
         if raw_total_return is None and total_acquisition_cost is not None:
-            raw_total_return = float(exposure) - total_acquisition_cost
+            return_base = self.__coerce_float(end_metrics.get("return_base_value_jpy"))
+            if cash_equivalents is None or return_base is None:
+                return_base = exposure + (cash_equivalents or 0)
+            raw_total_return = return_base - total_acquisition_cost
 
         total_return = int(round(raw_total_return or 0))
         raw_total_return_pct = self.__coerce_float(end_metrics.get("total_return_pct"))
@@ -208,7 +219,8 @@ class MonthlyEngine:
         summary = LedgerSummary(
             total_assets_jpy=total_assets,
             total_profit_loss_jpy=total_return,
-            cash_position_jpy=0,
+            cash_position_jpy=iron_bank + cash_equivalents if cash_equivalents is not None else 0,
+            cash_equivalents_jpy=cash_equivalents,
             total_diff_jpy=total_diff,
             total_diff_pct=total_diff_pct,
             total_profit_loss_pct=total_return_pct,

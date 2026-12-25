@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { EMPTY_FUND, formatUnits, MarketUnitsStore } from "./marketUnitsClient";
 import { InputSourcesStore } from "./inputSourcesClient";
 import { InputSourcesPanel } from "./InputSourcesPanel";
-import { MonthlyInputsStore, type MonthlyDraft } from "./monthlyInputsClient";
+import { ACCOUNT_CASH, MonthlyInputsStore, type MonthlyDraft } from "./monthlyInputsClient";
 
 interface ExternalAssetFormData {
   month: string;
@@ -113,7 +113,7 @@ export default function App() {
   const externalCategories = useMemo(() => {
     const categories = new Set(DEFAULT_EXTERNAL_CATEGORIES);
     for (const entry of externalEntries) {
-      if (entry.category.trim()) {
+      if (entry.category.trim() && entry.category !== ACCOUNT_CASH) {
         categories.add(entry.category);
       }
     }
@@ -664,23 +664,27 @@ export default function App() {
                                   <td className="py-6 text-[13px] text-right tabular-nums tracking-[-0.02em] font-extralight text-[#1e293b] pr-12">
                                     {formatUnits(item.amount)}
                                   </td>
-                                  <td className="py-6 text-[13px] text-[#64748b] uppercase tracking-[0.1em] font-light pl-4">{item.category}</td>
-                                  <td className="py-6 text-right space-x-6">
-                                    <button
-                                      onClick={() => handleOpenExternalForm(entryId)}
-                                      disabled={!externalStore.canEdit}
-                                      className="text-[11px] uppercase tracking-[0.15em] text-[#64748b] hover:text-[#1e293b] transition-colors cursor-pointer font-light"
-                                    >
-                                      [ Edit ]
-                                    </button>
-                                    <button
-                                      onClick={() => handleDeleteExternal(entryId)}
-                                      disabled={!externalStore.canEdit}
-                                      className="text-[11px] uppercase tracking-[0.15em] text-[#64748b] hover:text-[#1e293b] transition-colors cursor-pointer font-light"
-                                    >
-                                      [ Delete ]
-                                    </button>
-                                  </td>
+                                  <td className="py-6 text-[13px] text-[#64748b] uppercase tracking-[0.1em] font-light pl-4">{item.category === ACCOUNT_CASH ? "Cash Equivalents" : item.category}</td>
+                                  {item.category === ACCOUNT_CASH ? (
+                                    <td className="py-6 text-right text-[11px] uppercase tracking-[0.1em] text-[#64748b]">Auto import</td>
+                                  ) : (
+                                    <td className="py-6 text-right space-x-6">
+                                      <button
+                                        onClick={() => handleOpenExternalForm(entryId)}
+                                        disabled={!externalStore.canEdit}
+                                        className="text-[11px] uppercase tracking-[0.15em] text-[#64748b] hover:text-[#1e293b] transition-colors cursor-pointer font-light"
+                                      >
+                                        [ Edit ]
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeleteExternal(entryId)}
+                                        disabled={!externalStore.canEdit}
+                                        className="text-[11px] uppercase tracking-[0.15em] text-[#64748b] hover:text-[#1e293b] transition-colors cursor-pointer font-light"
+                                      >
+                                        [ Delete ]
+                                      </button>
+                                    </td>
+                                  )}
                                 </tr>
                               );
                             })}

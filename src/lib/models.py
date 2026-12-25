@@ -34,6 +34,8 @@ class LedgerSummary:
     
     weekly_high: int = 0
     weekly_low: int = 0
+    # None preserves historical reports where brokerage cash was not separated.
+    cash_equivalents_jpy: int | None = None
 
 @dataclass
 class Position:

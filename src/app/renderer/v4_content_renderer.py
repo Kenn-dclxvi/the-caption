@@ -1,3 +1,4 @@
+from html import escape
 from pathlib import Path
 from typing import Any, Final
 
@@ -22,13 +23,16 @@ class V4ContentRenderer(BaseRenderer):
         logger.info(f"[Outcome] V4 Monolithic render: Date={vm.target_date}, Assets={len(vm.ledger_rows)}")
         template = Template(self.__template_path.read_text(encoding="utf-8"))
         ctx = self.get_common_context()
-        ctx.update({"vm": vm})
+        balances = ""
+        if vm.summary_vm and vm.summary_vm.has_cash_equivalents:
+            balances = self.render_account_balances(vm.summary_vm, vm.total_return_anchor)
+        ctx.update({"vm": vm, "balances": balances})
         rendered = template.render(**ctx)
         if isinstance(rendered, str):
             return rendered
-        return self.__render_fallback(vm)
+        return self.__render_fallback(vm, balances)
 
-    def __render_fallback(self, vm: V4MonolithicViewModel) -> str:
+    def __render_fallback(self, vm: V4MonolithicViewModel, balances: str) -> str:
         def _units_price(row: Any) -> str:
             parts: list[str] = []
             if row.fmt_units:
@@ -74,6 +78,11 @@ class V4ContentRenderer(BaseRenderer):
             "</div>"
             for row in vm.iron_bank_rows
         )
+        cash_rows = "".join(
+            f"<div>{escape(row.name)}</div><div>{row.fmt_value}</div>" for row in vm.cash_equivalent_rows
+        )
+        if cash_rows:
+            cash_rows = "<div>Cash Equivalents</div>" + cash_rows
         appraisal_block = ""
         if vm.show_appraisal:
             appraisal_block = (
@@ -82,25 +91,24 @@ class V4ContentRenderer(BaseRenderer):
                 "<div>State / Primary</div>"
                 f"<div>{vm.state_label} / {vm.primary_force}</div>"
             )
+        summary = balances or (
+            f"<div>Exposure</div><div>{vm.fmt_exposure}</div>"
+            f"<div>Iron Bank</div><div>{vm.fmt_iron_bank}</div>"
+            f"<div>Total Return</div><div>{vm.total_return_anchor}</div>"
+            f"<div>Total Net Assets</div><div>{vm.fmt_total_net_assets}</div>"
+        )
         return (
             "<!DOCTYPE html><html lang='ja'><body>"
             f"{appraisal_block}"
             "<div>Safe Ratio</div>"
             f"<div>{vm.fmt_safe_ratio}</div>"
-            "<div>Exposure</div>"
-            f"<div>{vm.fmt_exposure}</div>"
-            "<div>Iron Bank</div>"
-            f"<div>{vm.fmt_iron_bank}</div>"
-            "<div>Total Return</div>"
-            f"<div>{vm.total_return_anchor}</div>"
-            "<div>Total Net Assets</div>"
-            f"<div>{vm.fmt_total_net_assets}</div>"
+            f"{summary}"
             f"<div style='white-space:nowrap; color:#64748b; font-size:12px; font-weight:300; letter-spacing:0.05em; line-height:1.8;'><span style='color:#64748b;'>YTD</span>&nbsp;&nbsp;<span style='color:#64748b;'>{vm.ytd_anchor}</span></div>"
             f"<div style='white-space:nowrap; color:#64748b; font-size:12px; font-weight:300; letter-spacing:0.05em; line-height:1.8;'><span style='color:#64748b;'>MTD</span>&nbsp;&nbsp;<span style='color:#64748b;'>{vm.total_mtd}</span></div>"
             f"<div style='white-space:nowrap; color:#64748b; font-size:12px; font-weight:300; letter-spacing:0.05em; line-height:1.8;'><span style='color:#64748b;'>WTD</span>&nbsp;&nbsp;<span style='color:#64748b;'>{vm.total_wtd}</span></div>"
             f"<div style='white-space:nowrap; color:#64748b; font-size:12px; font-weight:300; letter-spacing:0.05em; line-height:1.8; margin-top:2px;'>DAY <span style='color:{vm.day_color};'>{vm.fmt_total_day}</span> <span style='color:#64748b;'>/</span> <span style='color:{vm.day_color};'>{vm.fmt_total_day_pct}</span></div>"
             "<div>Exposure</div>"
-            f"{exposure_rows}"
+            f"{exposure_rows}{cash_rows}"
             "<div>Iron Bank</div>"
             f"{iron_bank_rows}"
             "</body></html>"

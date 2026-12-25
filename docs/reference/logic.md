@@ -95,7 +95,9 @@ v4.3 の日次処理は、外部CSVの鮮度ではなく `ShadowLedger` の評�
 
 V4 の日次コンテキストは常に確定論的に生成する。LLM 呼び出しは日次フローから廃止された（`#267`）。`-u` フラグで既存キャッシュを再利用する場合を除き、毎回 `build_deterministic_daily_context()` が呼ばれる。
 
-V4 Monolithic UI は v3 Fortress / Collection の主要メトリクスを復元する。防衛ブロックでは `Safe Ratio` の後に `Exposure / Iron Bank / Total Return` を置き、その下に `Total Net Assets` と `YTD / MTD / WTD` を1行、`DAY` を別行で表示する。Unified Ledger の各資産行は `YTD / MTD / WTD` を1行、`DAY` を別行で表示し、Exposure 側の補助指標は `UNITS / PRICE` のみを表示する。
+[口座内残高が明示された場合](../adr/ADR-0009-account-cash.md)、日次と月次の冒頭は Safe Ratio、3区分の構成比、Exposure / Cash Equivalents、Account Total / Iron Bank、Total Net Assets、Total Return の順に示す。日次の明細も市場資産、口座内残高、口座外の備えに分ける。
+
+従来の2区分では V4 Monolithic UI は v3 Fortress / Collection の主要メトリクスを復元する。防衛ブロックでは `Safe Ratio` の後に `Exposure / Iron Bank / Total Return` を置き、その下に `Total Net Assets` と `YTD / MTD / WTD` を1行、`DAY` を別行で表示する。Unified Ledger の各資産行は `YTD / MTD / WTD` を1行、`DAY` を別行で表示し、Exposure 側の補助指標は `UNITS / PRICE` のみを表示する。
 
 ### V4 Total WTD/MTD/YTD Aggregation
 
@@ -110,7 +112,7 @@ R   = Σ(B_i × r_i) / ΣB_i
 
 この変更の目的は、値上がり後に大きくなった現在評価額で同じ値上がり率を再び重く評価し、値下がり後に小さくなった現在評価額で同じ値下がり率を軽く評価する、現在評価額加重の上方偏りを除くことである。導入判断時のローカル保存データ（`target_date=2026-06-10`）では、メール表示上の YTD が旧式 `+19.58%`、本式 `+17.55%` となり、丸め前の式だけで `2.025` ポイントの差が生じた。一方、同じ比較日の WTD 差は `0.004` ポイント、MTD 差は `0.039` ポイントであり、主な改善対象は長期間に資産間の騰落差が広がる場合である。
 
-この全体値は、現在の保有数量を期間開始時にも保有していたとみなす **概算の市場収益率** であり、厳密な時間加重収益率（TWRR）ではない。期間中の入出金、売買時点、過去の保有数量は復元しない。`Portfolio Basis` は累積取得原価と `Total Return` の正典として維持し、本計算には使用しない。`ABSOLUTE_AMOUNT` と現金カテゴリは集計対象外とする。個別期間収益率が `---` の市場資産は、従来どおり分子への寄与を0とし、現在評価額を分母へ残す。
+この全体値は、現在の保有数量を期間開始時にも保有していたとみなす **概算の市場収益率** であり、厳密な時間加重収益率（TWRR）ではない。期間中の入出金、売買時点、過去の保有数量は復元しない。`Portfolio Basis` は通算損益用の元本であり、本計算には使用しない。`ABSOLUTE_AMOUNT` と現金カテゴリは集計対象外とする。個別期間収益率が `---` の市場資産は、従来どおり分子への寄与を0とし、現在評価額を分母へ残す。
 
 本式は変更後に新しく生成するレポートへ前方適用する。送信済みメール、過去の台帳、`daily_metrics_YYYYMMDD.json` は再生成しない。過去の保有数量スナップショットが全日分揃っていないため、一括再生成は正確性を高めず、現在の保有数量を過去へ誤適用する可能性がある。
 

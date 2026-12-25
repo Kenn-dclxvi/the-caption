@@ -435,6 +435,7 @@ class MonthlyCurator:
                 "total_value_jpy": row.get("total_value_jpy", 0),
                 "market_units_value_jpy": row.get("market_units_value_jpy", 0),
                 "absolute_amount_value_jpy": row.get("absolute_amount_value_jpy", 0),
+                **{key: row[key] for key in ("cash_equivalents_jpy", "iron_bank_jpy") if key in row},
             }
             for row in sorted_records
             if row is start or row is end or row.get("pricing_missing_count", 0)
@@ -458,6 +459,11 @@ class MonthlyCurator:
                 "market_units_end_jpy": round(float(end.get("market_units_value_jpy") or 0)),
                 "absolute_amount_start_jpy": round(float(start.get("absolute_amount_value_jpy") or 0)),
                 "absolute_amount_end_jpy": round(float(end.get("absolute_amount_value_jpy") or 0)),
+                **{
+                    f"{key}_{point}_jpy": round(float(row[f"{key}_jpy"]))
+                    for point, row in (("start", start), ("end", end))
+                    for key in ("cash_equivalents", "iron_bank") if f"{key}_jpy" in row
+                },
             },
             "top_contributors": top_moves[:10],
             "anomaly_days": anomaly_days,

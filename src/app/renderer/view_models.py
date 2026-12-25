@@ -69,6 +69,24 @@ class SummaryViewModel:
     def fmt_exposure(self) -> str: return f"{self.__sum.exposure_jpy:,}"
 
     @property
+    def has_cash_equivalents(self) -> bool:
+        return self.__sum.cash_equivalents_jpy is not None
+
+    @property
+    def fmt_cash_equivalents(self) -> str:
+        return f"{self.__sum.cash_equivalents_jpy:,}" if self.has_cash_equivalents else "---"
+
+    @property
+    def fmt_account_value(self) -> str:
+        cash = self.__sum.cash_equivalents_jpy
+        return f"{self.__sum.exposure_jpy + cash:,}" if cash is not None else "---"
+
+    @property
+    def cash_width_pct(self) -> float:
+        total = self.__sum.total_assets_jpy
+        return (self.__sum.cash_equivalents_jpy or 0) * 100.0 / total if total > 0 else 0.0
+
+    @property
     def fmt_total_pl(self) -> str: return f"{self.__sum.capital_gain_jpy:+,}"
     @property
     def fmt_total_diff(self) -> str: return f"{self.__sum.total_diff_jpy:+,}"

@@ -273,6 +273,7 @@ PROMPT_CHRONICLE_SYSTEM_V4 = """
 
 <analytical_focus>
   <focus area="MARKET_UNITS">日次のノイズを排除し、金利、インフレ、地政学リスク等の長期的な潮流を特定せよ。</focus>
+  <focus area="CASH_EQUIVALENTS">ABSOLUTE_AMOUNTの内訳。証券口座内の短期金融資産と、口座外のIron Bankを区別する。口座内の振替や売買による残高変化を利益や防衛資金の増減とみなさない。内訳のない期間は推定しない。</focus>
   <focus area="ABSOLUTE_AMOUNT">市場因果とは切り離し、家計・運用の「構造的変化」として解釈せよ。</focus>
 </analytical_focus>
 

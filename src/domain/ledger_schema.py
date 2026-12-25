@@ -131,6 +131,16 @@ def parse_monthly_ledger(data: Dict[str, Any], source: str = "") -> Optional[Mon
         return None
 
 
+CASH_EQUIVALENTS: Final = "CASH_EQUIVALENTS"
+
+
+def valid_cash_categories(categories: list[str]) -> bool:
+    """An account-wide balance replaces all legacy brokerage cash rows."""
+    if CASH_EQUIVALENTS not in categories:
+        return True
+    return categories.count(CASH_EQUIVALENTS) == 1 and not {"CASH", "SHORT_TERM"}.intersection(categories)
+
+
 class ShadowAssetRecord(BaseModel):
     source: Literal["MARKET_UNITS", "ABSOLUTE_AMOUNT"]
     name: str
@@ -150,6 +160,10 @@ class ShadowAssetRecord(BaseModel):
     ytd_pct: Optional[float] = None
     pricing_status: Literal["PRICED", "STATIC", "MISSING", "STALE"] = "PRICED"
     warnings: List[str] = Field(default_factory=list)
+
+    @property
+    def is_cash_equivalent(self) -> bool:
+        return self.source == "ABSOLUTE_AMOUNT" and self.asset_class == CASH_EQUIVALENTS
 
 
 class ShadowLedgerUnitsSource(BaseModel):

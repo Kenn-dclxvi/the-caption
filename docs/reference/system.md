@@ -231,7 +231,7 @@ v4 日次では `ShadowLedger` を生成後に確定判定へ回し、メール�
 | `ssot_b_path` | string | 通常 `data/external_assets.json` |
 | `ssot_b_active_key` | string | 採用した月次キー。対象月がなければ `default` |
 | `total_value_jpy` | float | 全資産の評価額合計 |
-| `return_base_value_jpy` | float? | `MARKET_UNITS` 合計。`total_return_*` の基準評価額 |
+| `return_base_value_jpy` | float? | `MARKET_UNITS` と口座内 `CASH_EQUIVALENTS` の合計。通算損益の基準評価額 |
 | `jp_market_date` | string \| null | `target_date` 以前の直近JPX現物市場取引日。日次Ingesterが実行単位で一度だけ解決する。 |
 | `assets` | array | `ShadowAssetRecord` のフラット配列 |
 
@@ -264,7 +264,7 @@ v4 日次の基準は `target_date` である。米国株・コモディティ�
 
 v4 メールの全体 `WTD` / `MTD` / `YTD` は、`ShadowLedgerAdapter` が市場資産ごとの期間収益率を期間開始時点相当額で加重平均する。現在評価額を `V_i`、個別期間収益率を小数表記で `r_i` とすると、加重額は `B_i = V_i / (1 + r_i)`、全体値は `Σ(B_i × r_i) / ΣB_i` とする。
 
-これは現在の保有数量を使った概算の市場収益率であり、厳密な TWRR ではない。期間中の外部入出金や売買時点を追跡するSSOTは追加しない。`Portfolio Basis` は `Total Return` 用の累積取得原価としてのみ使用する。`ABSOLUTE_AMOUNT` と現金カテゴリは全体 `WTD` / `MTD` / `YTD` から除外する。
+これは現在の保有数量を使った概算の市場収益率であり、厳密な TWRR ではない。期間中の外部入出金や売買時点を追跡するSSOTは追加しない。`Portfolio Basis` は `Total Return` の元本としてのみ使用する。`ABSOLUTE_AMOUNT` と現金カテゴリは全体 `WTD` / `MTD` / `YTD` から除外する。
 
 計算式は新規生成分へ前方適用し、送信済みメール、過去台帳、既存 `daily_metrics` は再生成しない。全日分の保有数量スナップショットがない状態での一括再生成は、現在数量を過去へ誤適用するためである。この定義は米国市場日付、終値確定、FX鮮度の仕様を変更しない。
 
@@ -280,7 +280,8 @@ v4 メールの全体 `WTD` / `MTD` / `YTD` は、`ShadowLedgerAdapter` が市�
 | `total_value_jpy` | 全資産評価額 |
 | `market_units_value_jpy` | `MARKET_UNITS` の合計 |
 | `absolute_amount_value_jpy` | `ABSOLUTE_AMOUNT` の合計 |
-| `total_acquisition_cost_jpy` | 全資産の取得原価合計（`ShadowLedger.total_acquisition_cost_jpy`） |
+| `exposure_jpy` / `cash_equivalents_jpy` / `iron_bank_jpy` | 口座内残高が明示された場合の3区分。表示用に行ごとに円単位へ丸めた金額。上の2項目に重ねて加算しない |
+| `total_acquisition_cost_jpy` | Portfolio Basis の値。口座内残高を取り込む運用では同じ口座範囲の累計入出金額 |
 | `total_return_jpy` | 累積損益（`ShadowLedger.total_return_jpy`） |
 | `total_return_pct` | 累積リターン率（`total_return_jpy / total_acquisition_cost_jpy`、月次v4の Total Return 表示に使用） |
 | `pricing_missing_count` | `pricing_status=MISSING` の件数 |
@@ -288,7 +289,7 @@ v4 メールの全体 `WTD` / `MTD` / `YTD` は、`ShadowLedgerAdapter` が市�
 | `data_quality` | 資産有無、正の合計、価格欠損有無 |
 
 ### 3.4 External Assets Definition (外部資産定義)
-証券口座外で保有する資産（現金、銀行預金、企業型DC等）は /data/external_assets.json で管理される。v4.3 では証券口座内の現金残高もこのファイルの `CASH` / `CASH_EXTERNAL` 系カテゴリとして管理できる。
+証券口座外で保有する資産（現金、銀行預金、企業型DC等）は /data/external_assets.json で管理される。証券口座内の短期金融資産は同じファイルの `CASH_EQUIVALENTS` 行で管理する。集計と移行は [ADR-0009](../adr/ADR-0009-account-cash.md) を参照。
 対象日の年月（YYYY-MM）キーが優先され、存在しない場合は `default` キーに自律的にフォールバックする履歴管理構造を持つ。
 **File Location**: data/external_assets.json
 **Schema**:
@@ -322,15 +323,15 @@ v4 メールの全体 `WTD` / `MTD` / `YTD` は、`ShadowLedgerAdapter` が市�
 **Field Definitions**:
 | Field | Type | Description |
 | :--- | :--- | :--- |
-|category |String |**固定値**: CASH_EXTERNAL (外部現金資産) |
+|category |String |口座外の現金は `CASH_EXTERNAL`、証券口座内の短期金融資産合計は `CASH_EQUIVALENTS` |
 |amount |Integer |評価額（円） |
 |name |String |資産名称（任意） |
 
 **Integration Behavior**:
 * v4.3 では対象月 `YYYY-MM` キーを優先し、存在しない場合は `default` にフォールバックする。
-* `items` 配列以外の形は安全に空配列へ正規化する。
+* `items` の形式が不正な場合、入力エラーとして計算を止める。
 * 各 `amount` は市場価格を掛けず、そのまま `ShadowAssetRecord.current_value_jpy` にマッピングする。
-* 旧主系では外部資産の合計額は `LedgerSummary.iron_bank_jpy` に加算される。
+* `LedgerSummary.cash_position_jpy` は口座内外の合計。口座内分を分離した残りを `iron_bank_jpy` とする。
 
 ---
 

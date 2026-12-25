@@ -52,6 +52,7 @@ class V4MonolithicViewModel:
         self.__summary_vm = summary_vm
         self.__asset_vm_map = self.__build_asset_vm_map(asset_vms or [])
         self.__rows = self.__build_rows()
+        self.__cash_rows = self.__build_rows(include_static=True, account_cash=True)
         self.__iron_bank_rows = self.__build_rows(include_static=True)
 
     @property
@@ -185,6 +186,8 @@ class V4MonolithicViewModel:
 
     @property
     def fmt_total_net_assets(self) -> str:
+        if self.__summary_vm and self.__summary_vm.has_cash_equivalents:
+            return self.__summary_vm.fmt_total_assets
         return f"{int(round(self.__ledger.total_value_jpy)):,}"
 
     @property
@@ -276,6 +279,14 @@ class V4MonolithicViewModel:
         return self.__rows
 
     @property
+    def summary_vm(self) -> Optional[SummaryViewModel]:
+        return self.__summary_vm
+
+    @property
+    def cash_equivalent_rows(self) -> List[V4LedgerRowViewModel]:
+        return self.__cash_rows
+
+    @property
     def iron_bank_rows(self) -> List[V4LedgerRowViewModel]:
         return self.__iron_bank_rows
 
@@ -327,10 +338,10 @@ class V4MonolithicViewModel:
             result[vm.name] = vm
         return result
 
-    def __build_rows(self, include_static: bool = False) -> List[V4LedgerRowViewModel]:
+    def __build_rows(self, include_static: bool = False, account_cash: bool = False) -> List[V4LedgerRowViewModel]:
         assets = [
             asset for asset in self.__ledger.assets
-            if self.__is_static_external(asset) is include_static
+            if self.__is_static_external(asset) is include_static and asset.is_cash_equivalent is account_cash
         ]
         total = sum(asset.current_value_jpy for asset in assets)
         rows: List[V4LedgerRowViewModel] = []

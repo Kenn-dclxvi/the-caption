@@ -11,7 +11,7 @@ from src.config.settings import (
     MARKET_UNITS_CSV,
     PORTFOLIO_BASIS_JSON,
 )
-from src.domain.ledger_schema import ShadowAssetRecord, ShadowLedger
+from src.domain.ledger_schema import CASH_EQUIVALENTS, ShadowAssetRecord, ShadowLedger, valid_cash_categories
 from src.domain.market_units_snapshot import (
     MarketUnitsSnapshotError,
     UnitsResolution,
@@ -87,6 +87,10 @@ class UniversalIngester:
         market_assets = units_resolution["items"]
         external_items, active_key = self._load_external_assets(active_date)
         basis_key, total_acquisition_cost = self._load_portfolio_basis(active_date)
+        if any(item["category"] == CASH_EQUIVALENTS for item in external_items):
+            if any(asset["asset_class"] in {"CASH", "CASH_EXTERNAL", "SHORT_TERM", CASH_EQUIVALENTS}
+                   for asset in market_assets):
+                raise CanonicalLedgerInputError("Broker cash cannot also be priced in Market Units")
         us_market_date = self._resolve_us_market_date(active_date)
         jp_market_date = self._resolve_jp_market_date(active_date)
 
@@ -110,7 +114,10 @@ class UniversalIngester:
             records.append(self._build_external_record(item))
 
         total_value = sum(record.current_value_jpy for record in records)
-        return_base_value = sum(record.current_value_jpy for record in records if record.source == "MARKET_UNITS")
+        return_base_value = sum(
+            record.current_value_jpy for record in records
+            if record.source == "MARKET_UNITS" or record.is_cash_equivalent
+        )
         total_return = return_base_value - total_acquisition_cost if total_acquisition_cost is not None else None
         total_return_pct = (
             (total_return / total_acquisition_cost * 100.0)
@@ -367,6 +374,8 @@ class UniversalIngester:
                 "name": name.strip(),
                 "amount": amount,
             })
+        if not valid_cash_categories([item["category"] for item in items]):
+            raise CanonicalLedgerInputError(f"SSOT B {source_key!r} has overlapping cash balances")
         return items
 
     def _build_external_record(self, item: Dict[str, Any]) -> ShadowAssetRecord:

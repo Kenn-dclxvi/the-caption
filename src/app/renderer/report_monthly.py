@@ -146,6 +146,14 @@ class MonthlyRenderer(BaseRenderer):
 
     def __render_v4_safe_ratio(self, summary_vm: SummaryViewModel) -> str:
         safe_ratio = escape(summary_vm.fmt_safe_ratio)
+        if summary_vm.has_cash_equivalents:
+            return f"""
+            <div style="margin-bottom:44px;">
+              <div style="font-size:18px; color:{self.c_slate}; letter-spacing:0.15em; text-transform:uppercase;">Safe Ratio</div>
+              <div style="font-size:60px; font-weight:100; color:{self.c_ink}; margin-bottom:24px;">{safe_ratio}</div>
+              {self.render_account_balances(summary_vm, summary_vm.fmt_total_pl)}
+            </div>
+            """
         exposure = escape(summary_vm.fmt_exposure)
         iron_bank = escape(summary_vm.fmt_iron_bank)
         total_return = escape(summary_vm.fmt_total_pl)

@@ -8,6 +8,16 @@ SCHEMA_VERSION: Final[str] = "v4.1-daily-metrics"
 def build_daily_metrics(shadow_ledger: ShadowLedger) -> dict[str, Any]:
     market_assets = [asset for asset in shadow_ledger.assets if asset.source == "MARKET_UNITS"]
     absolute_assets = [asset for asset in shadow_ledger.assets if asset.source == "ABSOLUTE_AMOUNT"]
+    account_cash = [asset for asset in absolute_assets if asset.is_cash_equivalent]
+    cash_breakdown = {}
+    if account_cash:
+        cash_breakdown = {
+            # Match the canonical ledger's per-position yen rounding for monthly replay.
+            "exposure_jpy": sum(round(asset.current_value_jpy) for asset in market_assets),
+            "cash_equivalents_jpy": sum(round(asset.current_value_jpy) for asset in account_cash),
+            "iron_bank_jpy": sum(round(asset.current_value_jpy) for asset in absolute_assets
+                                 if not asset.is_cash_equivalent),
+        }
     missing_assets = [asset for asset in shadow_ledger.assets if asset.pricing_status == "MISSING"]
     stale_assets = [asset for asset in shadow_ledger.assets if asset.pricing_status == "STALE"]
 
@@ -18,6 +28,7 @@ def build_daily_metrics(shadow_ledger: ShadowLedger) -> dict[str, Any]:
         "total_value_jpy": total_value,
         "market_units_value_jpy": sum(asset.current_value_jpy for asset in market_assets),
         "absolute_amount_value_jpy": sum(asset.current_value_jpy for asset in absolute_assets),
+        **cash_breakdown,
         "return_base_value_jpy": shadow_ledger.return_base_value_jpy,
         "total_acquisition_cost_jpy": shadow_ledger.total_acquisition_cost_jpy,
         "total_return_jpy": shadow_ledger.total_return_jpy,

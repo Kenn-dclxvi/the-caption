@@ -29,6 +29,10 @@ ASSET_B = '00000000-0000-4000-8000-000000000002'
 
 @pytest.fixture
 def prepared(tmp_path, monkeypatch):
+    return prepare_inputs(tmp_path, monkeypatch, account_cash=False)
+
+
+def prepare_inputs(tmp_path, monkeypatch, account_cash):
     import src.infra.ledger_repository as module
     current = tmp_path / 'current'
     current.mkdir()
@@ -37,7 +41,11 @@ def prepared(tmp_path, monkeypatch):
     csv.write_text('name,asset_class,currency,units,source_symbol,audit_match_key,csv_url\n'
                    'FundA,MUTUAL_FUNDS,JPY,10000,A,,\nFundB,MUTUAL_FUNDS,JPY,20000,B,,\n')
     external = tmp_path / 'external.json'
-    external.write_text(json.dumps({'default': {'items': [{'name': 'Cash', 'category': 'CASH', 'amount': 300}]}}))
+    items = [{'name': 'Cash', 'category': 'CASH', 'amount': 300}]
+    if account_cash:
+        items = [{'name': 'Broker cash', 'category': 'CASH_EQUIVALENTS', 'amount': 200},
+                 {'name': 'Reserve', 'category': 'CASH_EXTERNAL', 'amount': 100}]
+    external.write_text(json.dumps({'default': {'items': items}}))
     basis = tmp_path / 'basis.json'
     basis.write_text(json.dumps({'default': {'total_acquisition_cost_jpy': 25000}}))
     history = tmp_path / 'history'
@@ -92,8 +100,9 @@ def validate(name, value):
                          format_checker=FormatChecker()).validate(value)
 
 
-def test_api_frozen_inputs_and_completion(prepared):
-    service, requests, api, root, kwargs, _, _ = prepared
+@pytest.mark.parametrize("account_cash", [False, True])
+def test_api_frozen_inputs_and_completion(tmp_path, monkeypatch, account_cash):
+    service, requests, api, root, kwargs, _, _ = prepare_inputs(tmp_path, monkeypatch, account_cash)
     validate('FundPriceRequests', call(api)['body'])
     # Change all next-day inputs; they must never be used in the pending calculation.
     Path(kwargs['funds_csv_path']).write_text('corrupt next-day config')
@@ -123,6 +132,10 @@ def test_api_frozen_inputs_and_completion(prepared):
     assert sorted(a['units'] for a in funds) == [10000, 20000]
     assert sorted(a['value_jpy'] for a in funds) == [12345, 24690]
     assert saved['summary']['total_assets_jpy'] == 37335
+    if account_cash:
+        assert saved['summary']['cash_equivalents_jpy'] == 200
+        assert saved['summary']['iron_bank_jpy'] == 100
+        assert saved['summary']['total_profit_loss_jpy'] == 12235
     assert saved['meta']['integrity_status'] == 'VERIFIED'
     assert call(api, requests[0], 'complete', {})['body'] == result['body']
 

@@ -242,6 +242,10 @@ Market Unitsは既存ExpressをHTTP入口とし、private stdio接続のPython a
 
 月別WebUIで `idempotency_result_expired` を受けた場合は照合待ちへ移る。元の要求・一覧の下書き・未適用フォームを保持し、Refreshは比較用の最新documentだけを取得する。新規PUTと同一キーの再送は停止する。利用者が内容を比較し、残したい編集を控えたうえで明示確認すると最新documentを編集の基準へ採用する。未適用フォームは古い版として保持し、再編集・保存は利用者が明示的に行う。期限切れは未保存を意味しない。
 
+## 証券口座内の短期金融資産
+
+External Assets の `category=CASH_EQUIVALENTS` は同じ口座範囲の短期金融資産の円建て合計を表す。月ごとに最大1行とし、同じ月の `CASH` または `SHORT_TERM` と同時には指定できない。口座外の `CASH_EXTERNAL` 行は残す。既存の月次置換 API を使用し、取得と集計は [ADR-0009](../adr/ADR-0009-account-cash.md) に従う。
+
 ## Monex日次履歴
 
 [OpenAPI 3.1.1](./openapi-portfolio-history-v1.json)
