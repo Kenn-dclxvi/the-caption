@@ -168,6 +168,8 @@ ShadowLedger生成
 
 **日本休場日の日次判定**
 
+口座同期は国内営業日に行う。月初の同期前は[前回照合済みの口座残高と累計入出金](../adr/ADR-0011-monthly-account-rollover.md)を対で参照し、口座外残高は当月の指定を使う。同期が休みの日にも、月〜金は評価・配信を行う。未解決の投信価格を補う処理は翌暦日に実行する。
+
 v4 日次の自動実行は当日を `target_date` とするため、日本休場日も通常フローへ進む。JP株・投資信託の価格基準日は、`TimelineController.determine_jp_market_date()` が JPX現物市場カレンダーから返す `target_date` 以前の直近取引日とする。国民の祝日に加え、1月2日・1月3日・12月31日などJPX固有の休業日も含む。解決結果は `ShadowLedger.jp_market_date` に一度だけ保持し、全JP資産の価格上限・鮮度判定・終値確認と `V4LedgerFinalizer` の `DAY +0 / +0.00%` 判定で共有する。
 
 GuardRail は市場休日カレンダーを送信可否に使わず、CompletionLockだけを確認する。暫定配信後は次の定刻実行で再取得を許可し、確定配信後は CompletionLock で停止する。旧 `LAST_ACCESS_FILE` は v4 日次の判定には使用しない。

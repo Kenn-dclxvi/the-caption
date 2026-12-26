@@ -49,6 +49,7 @@ MARKET_UNITS_CSV: Final[str] = os.path.join(DIR_COLLECTION, "market_units.csv")
 # 現金・外部資産の絶対額の正典（SSOT B）と、累積取得原価の基準。
 EXTERNAL_ASSETS_JSON: Final[str] = os.path.join(DATA_DIR, "external_assets.json")
 PORTFOLIO_BASIS_JSON: Final[str] = os.path.join(DATA_DIR, "portfolio_basis.json")
+PORTFOLIO_HISTORY_RELATIVE_PATH: Final[str] = os.path.join("portfolio_history", "history.sqlite3")
 LAST_SENT_FILE_COLLECTION: Final[str] = os.path.join(DATA_DIR, "last_sent_collection.txt")
 DIR_PHASE1_COLLECTION: Final[str] = os.path.join(DATA_DIR, "phase1", "collection")
 

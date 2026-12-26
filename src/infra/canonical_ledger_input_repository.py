@@ -8,10 +8,13 @@
 import csv
 import io
 import os
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
 import pandas as pd
 
+from src.config.settings import PORTFOLIO_HISTORY_RELATIVE_PATH
+from src.domain.account_rollover import AccountCarry, receipt_window, verified_carry
 from src.infra.market_units_snapshot_repository import (
     load_market_units_csv,
     load_units_snapshot,
@@ -20,6 +23,7 @@ from src.infra.market_units_snapshot_repository import (
 from src.infra.market_units_input_repository import locked_market_units_csv
 from src.lib.atomic_write import atomic_write_json
 from src.infra.monthly_input_repository import MonthlyInputRepository
+from src.infra.portfolio_history_repository import PortfolioHistoryRepository
 
 
 class CanonicalLedgerInputRepository:
@@ -33,6 +37,28 @@ class CanonicalLedgerInputRepository:
 
     def read_portfolio_basis(self, path: str) -> Optional[Any]:
         return MonthlyInputRepository(path, "portfolio-basis").read_legacy()
+
+    def read_account_carry(self, external_path: str, basis_path: str, target_date: str) -> Optional[AccountCarry]:
+        root = Path(external_path).resolve().parent
+        history = PortfolioHistoryRepository(root / PORTFOLIO_HISTORY_RELATIVE_PATH)
+        if Path(basis_path).resolve().parent != root:
+            raise ValueError("monthly input roots differ")
+        external = MonthlyInputRepository(external_path, "external-assets")
+        basis = MonthlyInputRepository(basis_path, "portfolio-basis")
+        for entry in history.same_day_entries(target_date):
+            window = receipt_window(entry, target_date)
+            cash_receipt = external.read_import_receipt(*window)
+            basis_receipt = basis.read_import_receipt(*window)
+            if cash_receipt is None and basis_receipt is None:
+                # A history-only registration cannot activate a prefilled month.
+                continue
+            if cash_receipt is None or basis_receipt is None:
+                raise ValueError("incomplete monthly import receipts")
+            balance = verified_carry(entry, cash_receipt, basis_receipt)
+            if balance["source_date"][:7] == target_date[:7]:
+                return None
+            return balance
+        return None
 
     def resolve_snapshot_path(self, target_date: str, snapshot_dir: Optional[str]) -> str:
         return snapshot_path(target_date, snapshot_dir)

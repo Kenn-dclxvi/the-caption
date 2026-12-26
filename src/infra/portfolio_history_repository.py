@@ -1,5 +1,6 @@
 """Isolated storage for portfolio history and its durable receipts."""
 
+from collections.abc import Iterator
 from contextlib import closing
 import json
 import os
@@ -22,6 +23,24 @@ class PortfolioHistoryRepository:
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'history'"
             ).fetchone()
             return self._get(db, day) if exists else None
+
+    def same_day_entries(self, through: str) -> Iterator[dict]:
+        """Newest first. Exclude backfilled observations and future days (JST)."""
+        try:
+            self.path.stat()
+        except FileNotFoundError:
+            return
+        with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)) as db:
+            for day, raw in db.execute(
+                """SELECT day, entry FROM history WHERE day <= ?
+                   AND date(json_extract(entry, '$.source_received_at'), '+9 hours') = day
+                   AND date(json_extract(entry, '$.registered_at'), '+9 hours') = day
+                   ORDER BY day DESC""", (through,),
+            ):
+                entry = json.loads(raw)
+                if entry["date"] != day:
+                    raise ValueError("portfolio history date mismatch")
+                yield entry
 
     @staticmethod
     def _get(db, day):

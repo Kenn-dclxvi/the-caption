@@ -166,6 +166,18 @@ class MonthlyInputRepository:
             self._check(raw, _read_optional(self.state_path))
             return None if raw is None else decode_json(raw)
 
+    def read_import_receipt(self, start: float, end: float) -> dict | None:
+        """Read the unique successful replacement between capture and history registration."""
+        with self._locked():
+            self._recover()
+            state = self._check(_read_optional(self.path), _read_optional(self.state_path))
+            receipts = state["receipts"].values() if state else ()
+            matches = [item["result"]["body"]["resource"] for item in receipts
+                       if start <= item["created_at"] <= end and item.get("result", {}).get("status") == 200]
+            if len(matches) > 1:
+                raise MonthlyStoreError("Ambiguous monthly import receipt")
+            return matches[0] if matches else None
+
 
 class MonthlyInputSession:
     def __init__(self, repository, state, raw, raw_state):

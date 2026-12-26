@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Protocol, Set, runtime_checkable
 
 import pandas as pd
 
+from src.domain.account_rollover import AccountCarry
 from src.domain.ledger_schema import MonthlyLedger
 
 
@@ -56,6 +57,10 @@ class CanonicalLedgerInputStore(Protocol):
 
     def read_portfolio_basis(self, path: str) -> Optional[Any]:
         """portfolio basis の payload を返す。存在しない場合は None を返す。"""
+        ...
+
+    def read_account_carry(self, external_path: str, basis_path: str, target_date: str) -> Optional[AccountCarry]:
+        """月初の未同期期間だけ、前回照合された口座入力を返す。"""
         ...
 
     def resolve_snapshot_path(self, target_date: str, snapshot_dir: Optional[str]) -> str:

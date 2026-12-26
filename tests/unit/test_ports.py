@@ -26,6 +26,7 @@ _PORT_IMPLEMENTATIONS = [
     (MonthlyInsightReader, KnowledgeManager, "extract_monthly_insights"),
     (CanonicalLedgerInputStore, CanonicalLedgerInputRepository, "read_external_assets"),
     (CanonicalLedgerInputStore, CanonicalLedgerInputRepository, "read_portfolio_basis"),
+    (CanonicalLedgerInputStore, CanonicalLedgerInputRepository, "read_account_carry"),
     (CanonicalLedgerInputStore, CanonicalLedgerInputRepository, "resolve_snapshot_path"),
     (CanonicalLedgerInputStore, CanonicalLedgerInputRepository, "snapshot_exists"),
     (CanonicalLedgerInputStore, CanonicalLedgerInputRepository, "read_units_snapshot"),

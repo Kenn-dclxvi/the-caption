@@ -85,8 +85,7 @@ class UniversalIngester:
             live_market_assets=canonical_market_assets,
         )
         market_assets = units_resolution["items"]
-        external_items, active_key = self._load_external_assets(active_date)
-        basis_key, total_acquisition_cost = self._load_portfolio_basis(active_date)
+        external_items, active_key, basis_key, total_acquisition_cost = self._monthly_inputs(active_date)
         if any(item["category"] == CASH_EQUIVALENTS for item in external_items):
             if any(asset["asset_class"] in {"CASH", "CASH_EXTERNAL", "SHORT_TERM", CASH_EQUIVALENTS}
                    for asset in market_assets):
@@ -269,7 +268,37 @@ class UniversalIngester:
                 )
             row["units"] = units
 
-    def _load_external_assets(self, target_date: str) -> Tuple[List[Dict[str, Any]], str]:
+    def _monthly_inputs(
+        self, target_date: str,
+    ) -> Tuple[List[Dict[str, Any]], str, Optional[str], Optional[float]]:
+        months = self._external_months()
+        items, key = self._load_external_assets(target_date, months)
+        basis_key, basis = self._load_portfolio_basis(target_date)
+        # Legacy accounts and old frozen price requests have no earlier managed balance.
+        if not any(_EXTERNAL_MONTH_KEY_RE.fullmatch(month) and month < target_date[:7]
+                   and row["category"] == CASH_EQUIVALENTS
+                   for month, rows in months.items() for row in rows):
+            return items, key, basis_key, basis
+        try:
+            carry = self._input_store.read_account_carry(
+                self.external_assets_path, self.portfolio_basis_path, target_date)
+        except Exception as exc:
+            raise CanonicalLedgerInputError("Cannot verify previous account balance") from exc
+        if carry is None:
+            return items, key, basis_key, basis
+
+        # Keep the target month's manual entries and their order. A partial PUT in
+        # the new month must not mix one new amount with the old verified pair.
+        resolved = [item for item in items if item["category"] != CASH_EQUIVALENTS]
+        if not valid_cash_categories([item["category"] for item in resolved] + [CASH_EQUIVALENTS]):
+            raise CanonicalLedgerInputError("Account carry overlaps legacy cash")
+        day = carry["source_date"]
+        logger.info(f"[Account] {target_date} uses verified cash and basis from {day}")
+        resolved.append({"name": carry["name"], "category": CASH_EQUIVALENTS,
+                         "amount": carry["amount"], "source_date": day})
+        return resolved, key, day[:7], carry["basis"]
+
+    def _external_months(self) -> Dict[str, List[Dict[str, Any]]]:
         try:
             payload = self._input_store.read_external_assets(self.external_assets_path)
         except FileNotFoundError as exc:
@@ -287,7 +316,7 @@ class UniversalIngester:
                 raise CanonicalLedgerInputError(
                     f"SSOT B legacy payload cannot mix items with monthly keys: {self.external_assets_path}"
                 )
-            return self._normalize_external_items(payload, "legacy/none"), "legacy/none"
+            return {"legacy/none": self._normalize_external_items(payload, "legacy/none")}
 
         normalized_by_key: Dict[str, List[Dict[str, Any]]] = {}
         for key, entry in payload.items():
@@ -297,12 +326,19 @@ class UniversalIngester:
                 )
             normalized_by_key[key] = self._normalize_external_items(entry, key)
 
+        return normalized_by_key
+
+    def _load_external_assets(
+        self, target_date: str, normalized_by_key: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    ) -> Tuple[List[Dict[str, Any]], str]:
+        if normalized_by_key is None:
+            normalized_by_key = self._external_months()
         month_key = target_date[:7]
         if month_key in normalized_by_key:
             return normalized_by_key[month_key], month_key
         if "default" in normalized_by_key:
             return normalized_by_key["default"], "default"
-        return [], "legacy/none"
+        return normalized_by_key.get("legacy/none", []), "legacy/none"
 
     def _load_portfolio_basis(self, target_date: str) -> Tuple[Optional[str], Optional[float]]:
         try:
@@ -387,6 +423,7 @@ class UniversalIngester:
             category=category,
             currency="JPY",
             current_value_jpy=item["amount"],
+            source_date=item.get("source_date"),
             pricing_status="STATIC",
         )
 
