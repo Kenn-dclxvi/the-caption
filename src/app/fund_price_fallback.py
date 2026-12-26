@@ -6,17 +6,20 @@ from pathlib import Path
 from uuid import uuid4
 
 from src.domain.fund_price_fallback import FundPriceError, decimal, digest, require, uuid, validate_candidate
+from src.domain.fund_nav import verified_quotes
 from src.domain.ledger_schema import ShadowLedger
 from src.domain.shadow_ledger_adapter import ShadowLedgerAdapter
 from src.domain.universal_ingester import UniversalIngester
 from src.domain.v4_ledger_finalizer import V4LedgerFinalizer
 from src.infra.frozen_ledger_inputs import FrozenLedgerInputs, FrozenTimeline, RecordedMarketClose
 from src.infra.fund_price_repository import FundPriceRepository
+from src.infra.fund_nav_history import save_quotes
 
 
 class FundPriceFallback:
-    def __init__(self, repository, ledger_repository, clock=None):
+    def __init__(self, repository, ledger_repository, clock=None, *, history_dir=None):
         self.repository, self.ledger_repository = repository, ledger_repository
+        self.history_dir = history_dir
         self.clock = clock or (lambda: datetime.now(timezone.utc))
 
     def load_ledger(self, target):
@@ -28,7 +31,9 @@ class FundPriceFallback:
         if not directory:
             return None
         require(Path(directory).is_absolute(), "invalid_price_state_path")
-        return cls(FundPriceRepository(directory), ledger_repository)
+        # The API worker may run from a checkout other than the daily process.
+        history = Path(ledger_repository.directory).absolute().parent / "collection" / "history"
+        return cls(FundPriceRepository(directory), ledger_repository, history_dir=history)
 
     @staticmethod
     def find(state, request_id):
@@ -105,9 +110,13 @@ class FundPriceFallback:
             return self.public(calculation, request)
 
 
-    def waiting(self, target):
+    def pending_funds(self, target) -> set[str] | None:
+        """None means a new run. An empty set means replay needs no network access."""
         with self.repository.transaction() as state:
-            return target in state["calculations"]
+            calculation = state["calculations"].get(target)
+            if calculation is None:
+                return None
+            return {r["name"] for r in calculation["requests"].values() if r["status"] == "pending"}
 
     def adopt(self, request_id, candidate, key):
         uuid(key)
@@ -133,7 +142,7 @@ class FundPriceFallback:
             calculation = state["calculations"].get(target)
             if not calculation or calculation["status"] in {"completed", "correction_required"}:
                 return
-            history_dir = calculation["context"]["ingester"]["history_dir"]
+            history_dir = self.history_dir or calculation["context"]["ingester"]["history_dir"]
             for request in calculation["requests"].values():
                 if request["status"] != "pending":
                     continue
@@ -222,9 +231,16 @@ class FundPriceFallback:
             if digest(existing) != digest(document) and digest(existing) != calculation["baseline_digest"]:
                 calculation["status"] = "correction_required"
                 return self.public(calculation, request)
-            if digest(existing) != digest(document):
-                self.ledger_repository.save_for_price_fallback(document, target)
-            require(digest(self.load_ledger(target)) == digest(document), "ledger_readback_mismatch")
+            points = verified_quotes(calculation, document, self.clock())
+            directory = self.history_dir or calculation["context"]["ingester"]["history_dir"]
+            # Hold the history lock from conflict checking through canonical readback.
+            # Prepared state survives interrupted publication and replays the same input.
+            def publish():
+                if digest(existing) != digest(document):
+                    self.ledger_repository.save_for_price_fallback(document, target)
+                require(digest(self.load_ledger(target)) == digest(document), "ledger_readback_mismatch")
+
+            save_quotes(directory, points, before_write=publish)
             calculation["status"] = "completed"
             calculation["result_digest"] = digest(document)
             return self.public(calculation, request)

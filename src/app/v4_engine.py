@@ -41,7 +41,7 @@ def _mask_smtp_to(addr: str | None) -> str:
 
 
 class V4PortfolioEngine:
-    __REV: Final[str] = "Rev. 1"
+    __REV: Final[str] = "Rev. 2"
     __SHADOW_OUTPUT: Final[str] = os.path.join(DATA_DIR, "v4_shadow_ledger.json")
     # 前営業日の正本へ届く遡り範囲。年末年始やGWの連休は最長で1週間を超えるため、
     # 暦日ではなく営業日換算で十分な余裕を取る。無制限に遡らないのは、正本が長期に
@@ -55,7 +55,7 @@ class V4PortfolioEngine:
         self.__notifier = Notifier()
         self.__timeline = TimelineController()
         self.__guard = GuardRail(self.__timeline)
-        self.__history_updater = CollectionHistoryUpdater()
+        self.__history_updater = CollectionHistoryUpdater(jp_market_date=self.__timeline.determine_jp_market_date)
         self.__price_inputs = None
         self.__price_closed = None
         if os.environ.get("CAPTION_FUND_PRICE_FALLBACK_STATE_DIR"):
@@ -122,9 +122,6 @@ class V4PortfolioEngine:
                     return False
                 if self.__price_fallback is None or format_test or force_send:
                     return False
-                finalized_ledger = self.__price_fallback.delivery_ledger(target_date_str)
-                if finalized_ledger is None:
-                    return False
             else:
                 today_jst = datetime.now(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d")
                 ensure_units_snapshot(
@@ -134,17 +131,29 @@ class V4PortfolioEngine:
 
                 us_context = self.__timeline.get_us_market_context(target_date_str)
                 trading_date = us_context.get("trading_date") or target_date_str
-                self.__history_updater.refresh(
-                    target_date=target_date_str,
-                    us_market_date=trading_date,
-                )
-                if self.__price_fallback is not None and self.__price_fallback.waiting(target_date_str):
-                    self.__price_fallback.refresh_primary(target_date_str, CanonicalLedgerInputRepository())
+                pending = self.__price_fallback.pending_funds(target_date_str) if self.__price_fallback else None
+                if pending is None:
+                    self.__history_updater.refresh(
+                        target_date=target_date_str,
+                        us_market_date=trading_date,
+                    )
+                else:
+                    if pending:
+                        self.__history_updater.refresh(target_date=target_date_str, only_assets=pending)
+                        self.__price_fallback.refresh_primary(target_date_str, CanonicalLedgerInputRepository())
                     requests = self.__price_fallback.list_requests_for_date(target_date_str)
                     if requests:
                         self.__price_fallback.complete(requests[0]["request_id"])
-                    logger.info("[Outcome] Resumed frozen price-wait calculation; delivery remains separate.")
+                    # Only the regular same-day run may hand a recovered calculation
+                    # to the same single-delivery path used by the morning job.
+                    if target_date_str != today_jst or format_test or force_send:
+                        return False
+                    delivery_only = True
+            if delivery_only:
+                finalized_ledger = self.__price_fallback.delivery_ledger(target_date_str)
+                if finalized_ledger is None:
                     return False
+            else:
                 if self.__price_inputs is not None:
                     self.__price_inputs.calls.clear()
                     self.__price_closed.values.clear()

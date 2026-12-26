@@ -11,6 +11,7 @@ Accepted ADR のみを一覧化する。
 - [ADR-0006 日次 Market Units 入力の事前固定](./ADR-0006-market-units-snapshot-capture.md)
 - [ADR-0007 レイヤー分離と port による依存逆転](./ADR-0007-layer-separation-and-ports.md)
 - [ADR-0009 証券口座内の短期金融資産と口座外の備え](./ADR-0009-account-cash.md)
+- [ADR-0010 夕方の投信評価と翌朝の価格補完](./ADR-0010-evening-fund-nav.md)
 
 ## Superseded
 
