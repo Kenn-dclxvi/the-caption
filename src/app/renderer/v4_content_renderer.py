@@ -1,3 +1,4 @@
+from html import escape
 from pathlib import Path
 from typing import Any, Final
 
@@ -57,7 +58,7 @@ class V4ContentRenderer(BaseRenderer):
 
         exposure_rows = "\n".join(
             f"<div style='margin-bottom:60px;'>"
-            f"<div style='white-space:nowrap; overflow:hidden; text-overflow:ellipsis'>{row.name}</div>"
+            f"<div style='white-space:nowrap; overflow:hidden; text-overflow:ellipsis'>{escape(row.name)}</div>"
             f"<div style='font-size:40px; font-weight:100; color:{row.value_color}'>{row.fmt_value}</div>"
             f"{_units_price(row)}"
             f"<div style='{row.metrics_display_style}'>"
@@ -67,13 +68,14 @@ class V4ContentRenderer(BaseRenderer):
             f"<div>{row.day_detail_line}</div></div>"
             for row in vm.exposure_rows
         )
-        iron_bank_rows = "\n".join(
-            f"<div style='margin-bottom:60px;'>"
-            f"<div style='white-space:nowrap; overflow:hidden; text-overflow:ellipsis'>{row.name}</div>"
-            f"<div style='font-size:40px; font-weight:100; color:{row.value_color}'>{row.fmt_value}</div>"
-            "</div>"
-            for row in vm.iron_bank_rows
-        )
+        def static_rows(rows: Any) -> str:
+            return "\n".join(
+                f"<div style='margin-bottom:60px;'>"
+                f"<div style='white-space:nowrap; overflow:hidden; text-overflow:ellipsis'>{escape(row.name)}</div>"
+                f"<div style='font-size:40px; font-weight:100; color:{row.value_color}'>{row.fmt_value}</div>"
+                "</div>"
+                for row in rows
+            )
         appraisal_block = ""
         if vm.show_appraisal:
             appraisal_block = (
@@ -87,8 +89,8 @@ class V4ContentRenderer(BaseRenderer):
             f"{appraisal_block}"
             "<div>Safe Ratio</div>"
             f"<div>{vm.fmt_safe_ratio}</div>"
-            "<div>Exposure</div>"
-            f"<div>{vm.fmt_exposure}</div>"
+            f"<div>{vm.account_label}</div>"
+            f"<div>{vm.fmt_account_value}</div>"
             "<div>Iron Bank</div>"
             f"<div>{vm.fmt_iron_bank}</div>"
             "<div>Total Return</div>"
@@ -99,9 +101,9 @@ class V4ContentRenderer(BaseRenderer):
             f"<div style='white-space:nowrap; color:#64748b; font-size:12px; font-weight:300; letter-spacing:0.05em; line-height:1.8;'><span style='color:#64748b;'>MTD</span>&nbsp;&nbsp;<span style='color:#64748b;'>{vm.total_mtd}</span></div>"
             f"<div style='white-space:nowrap; color:#64748b; font-size:12px; font-weight:300; letter-spacing:0.05em; line-height:1.8;'><span style='color:#64748b;'>WTD</span>&nbsp;&nbsp;<span style='color:#64748b;'>{vm.total_wtd}</span></div>"
             f"<div style='white-space:nowrap; color:#64748b; font-size:12px; font-weight:300; letter-spacing:0.05em; line-height:1.8; margin-top:2px;'>DAY <span style='color:{vm.day_color};'>{vm.fmt_total_day}</span> <span style='color:#64748b;'>/</span> <span style='color:{vm.day_color};'>{vm.fmt_total_day_pct}</span></div>"
-            "<div>Exposure</div>"
-            f"{exposure_rows}"
+            f"<div>{'Account' if vm.cash_equivalent_rows else 'Exposure'}</div>"
+            f"{exposure_rows}{static_rows(vm.cash_equivalent_rows)}"
             "<div>Iron Bank</div>"
-            f"{iron_bank_rows}"
+            f"{static_rows(vm.iron_bank_rows)}"
             "</body></html>"
         )

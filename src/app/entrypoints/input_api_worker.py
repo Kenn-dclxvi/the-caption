@@ -9,6 +9,7 @@ import sys
 import threading
 
 from src.app.input_api import InputApi, MAX_BODY_BYTES
+from src.config.settings import PORTFOLIO_HISTORY_RELATIVE_PATH
 from src.infra.input_api_credentials import CredentialFile
 from src.infra.market_units_input_repository import MarketUnitsInputRepository
 from src.infra.monthly_input_repository import MonthlyInputRepository
@@ -30,7 +31,7 @@ def main():
     service = InputApi(
         MarketUnitsInputRepository(args.csv_path),
         CredentialFile(os.environ.get("CAPTION_API_CREDENTIALS_FILE")),
-        portfolio_history=PortfolioHistoryRepository(ledger_root / "portfolio_history" / "history.sqlite3"),
+        portfolio_history=PortfolioHistoryRepository(ledger_root / PORTFOLIO_HISTORY_RELATIVE_PATH),
         fund_price_fallback=FundPriceFallback.from_environment(LedgerRepository(Path(args.csv_path).parent.parent / "current")),
         monthly_repositories={name: MonthlyInputRepository(Path(args.csv_path).parent.parent / (name.replace("-", "_") + ".json"), name)
                               for name in ("external-assets", "portfolio-basis")},

@@ -8,7 +8,7 @@ from src.domain.fund_price_fallback import encoded, require
 
 
 class FrozenLedgerInputs:
-    METHODS = frozenset({"read_external_assets", "read_portfolio_basis", "resolve_snapshot_path",
+    METHODS = frozenset({"read_external_assets", "read_portfolio_basis", "read_account_carry", "resolve_snapshot_path",
                          "snapshot_exists", "read_units_snapshot", "read_market_units_columns",
                          "read_market_units", "read_history_frame"})
 

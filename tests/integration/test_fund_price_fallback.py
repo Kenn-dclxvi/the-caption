@@ -29,6 +29,10 @@ ASSET_B = '00000000-0000-4000-8000-000000000002'
 
 @pytest.fixture
 def prepared(tmp_path, monkeypatch):
+    return prepare_inputs(tmp_path, monkeypatch, account_cash=False)
+
+
+def prepare_inputs(tmp_path, monkeypatch, account_cash):
     import src.infra.ledger_repository as module
     current = tmp_path / 'current'
     current.mkdir()
@@ -37,7 +41,11 @@ def prepared(tmp_path, monkeypatch):
     csv.write_text('name,asset_class,currency,units,source_symbol,audit_match_key,csv_url\n'
                    'FundA,MUTUAL_FUNDS,JPY,10000,A,,\nFundB,MUTUAL_FUNDS,JPY,20000,B,,\n')
     external = tmp_path / 'external.json'
-    external.write_text(json.dumps({'default': {'items': [{'name': 'Cash', 'category': 'CASH', 'amount': 300}]}}))
+    items = [{'name': 'Cash', 'category': 'CASH', 'amount': 300}]
+    if account_cash:
+        items = [{'name': 'Broker cash', 'category': 'CASH_EQUIVALENTS', 'amount': 200},
+                 {'name': 'Reserve', 'category': 'CASH_EXTERNAL', 'amount': 100}]
+    external.write_text(json.dumps({'default': {'items': items}}))
     basis = tmp_path / 'basis.json'
     basis.write_text(json.dumps({'default': {'total_acquisition_cost_jpy': 25000}}))
     history = tmp_path / 'history'
@@ -92,8 +100,9 @@ def validate(name, value):
                          format_checker=FormatChecker()).validate(value)
 
 
-def test_api_frozen_inputs_and_completion(prepared):
-    service, requests, api, root, kwargs, _, _ = prepared
+@pytest.mark.parametrize("account_cash", [False, True])
+def test_api_frozen_inputs_and_completion(tmp_path, monkeypatch, account_cash):
+    service, requests, api, root, kwargs, _, _ = prepare_inputs(tmp_path, monkeypatch, account_cash)
     validate('FundPriceRequests', call(api)['body'])
     # Change all next-day inputs; they must never be used in the pending calculation.
     Path(kwargs['funds_csv_path']).write_text('corrupt next-day config')
@@ -123,6 +132,10 @@ def test_api_frozen_inputs_and_completion(prepared):
     assert sorted(a['units'] for a in funds) == [10000, 20000]
     assert sorted(a['value_jpy'] for a in funds) == [12345, 24690]
     assert saved['summary']['total_assets_jpy'] == 37335
+    if account_cash:
+        assert saved['summary']['cash_equivalents_jpy'] == 200
+        assert saved['summary']['iron_bank_jpy'] == 100
+        assert saved['summary']['total_profit_loss_jpy'] == 12235
     assert saved['meta']['integrity_status'] == 'VERIFIED'
     assert call(api, requests[0], 'complete', {})['body'] == result['body']
 
@@ -157,6 +170,76 @@ def test_conflicting_candidate_and_primary_recovery(prepared):
     assert result['body']['candidate'] == {'price': '14000', 'source': 'primary'}
     assert result['body']['receipt'] is None
     assert call(api, first, 'complete', {})['body']['calculation_status'] == 'completed'
+
+
+def test_recover_verified_dates_from_receipts_only(prepared):
+    from datetime import date
+    from functools import partial
+    from src.app.entrypoints.recover_fund_nav import recover
+
+    service, requests, api, root, kwargs, *_ = prepared
+    recover = partial(recover, now=service.clock())
+    for index, request in enumerate(requests):
+        data = candidate(request)
+        if index:
+            data['source'] = 'sbi_securities_nav_history'
+        assert call(api, request, 'candidate', data)['status'] == 200
+    assert call(api, requests[0], 'complete', {})['body']['calculation_status'] == 'completed'
+    assert {p.read_text().splitlines()[-1].split(',')[-1] for p in Path(kwargs['history_dir']).glob('*.csv')} == {
+        'monex_fund_detail', 'sbi_securities_nav_history'}
+    day = date(2026, 11, 13)
+    args = (root / 'price-state', root, day, day)
+    ledger = root / 'current' / 'ledger_20261113.json'
+    original = ledger.read_bytes()
+    assert recover(*args)['additions'] == 2
+    assert not (root / 'collection').exists()
+    assert recover(*args, apply=True)['additions'] == 2
+    assert recover(*args, apply=True)['additions'] == 0
+    assert ledger.read_bytes() == original
+    with service.repository.transaction() as state:
+        state['calculations'][day.isoformat()]['requests'][requests[0]['request_id']]['receipt']['candidate_digest'] = 'bad'
+    with pytest.raises(FundPriceError, match='price_receipt_mismatch'):
+        recover(*args)
+
+
+def test_evening_prices_complete_frozen_inputs_without_morning_claim(prepared):
+    from src.domain.fund_nav import Quote
+    from src.infra.fund_nav_history import save_quotes
+    service, requests, _, _, kwargs, *_ = prepared
+    target = '2026-11-13'
+    assert service.pending_funds(target) == {'FundA', 'FundB'}
+    Path(kwargs['external_assets_path']).unlink()
+    Path(kwargs['portfolio_basis_path']).unlink()
+    for name, price in (('FundA', '11000'), ('FundB', '12000')):
+        save_quotes(kwargs['history_dir'], [Quote(name, target, price, 'daiwa_pdf')])
+        service.refresh_primary(target, CanonicalLedgerInputRepository())
+        result = service.complete(requests[0]['request_id'])
+        if name == 'FundA':
+            assert service.pending_funds(target) == {'FundB'}
+            assert result['calculation_status'] == 'waiting_for_price'
+            assert service.delivery_ledger(target) is None
+    assert service.pending_funds(target) == set()
+    assert result['calculation_status'] == 'completed'
+    assert service.list_requests()['requests'] == []
+    assert service.delivery_ledger(target).target_date == target
+    assert service.claim_delivery(target)
+    service.record_delivery(target)
+    assert not service.claim_delivery(target)
+    for file in Path(kwargs['history_dir']).glob('*.csv'):
+        assert file.read_text().strip().endswith('daiwa_pdf')
+
+
+def test_history_conflict_blocks_publication(prepared):
+    service, requests, api, _, kwargs, *_ = prepared
+    for request in requests:
+        assert call(api, request, 'candidate', candidate(request))['status'] == 200
+    path = Path(kwargs['history_dir'], 'FundA.csv')
+    other = '基準日,基準価額\n2026-11-13,12346\n'
+    path.write_text(other)
+    with pytest.raises(FundPriceError, match='nav_history_conflict'):
+        service.complete(requests[0]['request_id'])
+    assert path.read_text() == other
+    assert service.load_ledger('2026-11-13') is None
 
 
 def test_confirmed_ledger_is_never_replaced(prepared):

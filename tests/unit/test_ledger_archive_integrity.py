@@ -65,10 +65,11 @@ def test_target_date_matches_the_filename(date_str: str) -> None:
 
 
 @pytest.mark.parametrize("date_str", _v4_ledger_dates())
-def test_exposure_and_iron_bank_account_for_the_total(date_str: str) -> None:
+def test_market_account_cash_and_iron_bank_account_for_the_total(date_str: str) -> None:
     # v3.5 以前の台帳は summary の定義が異なるため v4 の正本のみを対象とする。
     summary = _load(date_str)["summary"]
-    assert summary["exposure_jpy"] + summary["iron_bank_jpy"] == summary["total_assets_jpy"]
+    account_cash = summary.get("cash_equivalents_jpy") or 0
+    assert summary["exposure_jpy"] + account_cash + summary["iron_bank_jpy"] == summary["total_assets_jpy"]
 
 
 @pytest.mark.parametrize("date_str", _v4_ledger_dates())

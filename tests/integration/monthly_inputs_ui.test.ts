@@ -203,3 +203,24 @@ test('portfolio-basis: adding to an existing month retains its ID; moving onto a
   assert.equal((store.payload().months['2026-09'] as any).entry_id, A);
   assert.equal(Object.keys(store.payload().months).length, 1);
 });
+
+
+test("broker cash remains read-only while Iron Bank is edited", async () => {
+  const doc = document("external-assets");
+  const cash = { entry_id: B, category: "CASH_EQUIVALENTS", name: "Broker", amount: "0" };
+  doc.months["2026-12"] = { items: [cash] };
+  const { store } = await setup("external-assets", [json(doc, 200, { ETag: ETAG })]);
+  store.openForm(B);
+  assert.equal(store.getSnapshot().form, null);
+  store.deleteItem(B);
+  store.openForm(A);
+  store.updateForm({ amount: "123" });
+  store.applyForm();
+  assert.deepEqual(store.payload().months["2026-12"], { items: [cash] });
+  assert.ok(JSON.stringify(store.payload()).includes('"123"'));
+  store.openForm();
+  store.updateForm({ category: "CASH_EQUIVALENTS", amount: "123" });
+  store.applyForm();
+  assert.ok(store.getSnapshot().form);
+  assert.deepEqual(store.payload().months["2026-12"], { items: [cash] });
+});

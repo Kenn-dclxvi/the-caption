@@ -4,6 +4,7 @@ from decimal import Decimal, localcontext
 import re
 from typing import TypedDict
 
+from src.domain.ledger_schema import valid_cash_categories
 from src.domain.market_units_input import InputFieldError, MarketUnitsInputError
 
 
@@ -140,6 +141,8 @@ def normalize_months(value: object, resource: str, existing_ids: set[str], *, le
                                if field in {"amount", "total_acquisition_cost_jpy"}
                                else _text(row[field], base + "/" + field, required=field == "category"))
             output.append(item)
+        if resource == "external-assets" and not valid_cash_categories([row["category"] for row in output]):
+            _fail(pointer + "/items")
         result[month] = {"items": output} if resource == "external-assets" else output[0]
     return result
 

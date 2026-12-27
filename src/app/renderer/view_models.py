@@ -69,6 +69,29 @@ class SummaryViewModel:
     def fmt_exposure(self) -> str: return f"{self.__sum.exposure_jpy:,}"
 
     @property
+    def has_cash_equivalents(self) -> bool:
+        return self.__sum.cash_equivalents_jpy is not None
+
+    @property
+    def account_label(self) -> str:
+        return "Account Total" if self.has_cash_equivalents else "Exposure"
+
+    @property
+    def __account_value(self) -> int:
+        return self.__sum.exposure_jpy + (self.__sum.cash_equivalents_jpy or 0)
+
+    @property
+    def fmt_account_value(self) -> str:
+        return f"{self.__account_value:,}"
+
+    @property
+    def account_width_pct(self) -> float:
+        if not self.has_cash_equivalents:
+            return self.__sum.damper_coef * 100
+        total = self.__sum.total_assets_jpy
+        return self.__account_value / total * 100 if total > 0 else 0.0
+
+    @property
     def fmt_total_pl(self) -> str: return f"{self.__sum.capital_gain_jpy:+,}"
     @property
     def fmt_total_diff(self) -> str: return f"{self.__sum.total_diff_jpy:+,}"
@@ -93,12 +116,10 @@ class SummaryViewModel:
     def fmt_safe_ratio(self) -> str: return f"{self.__sum.safe_ratio_pct:.1f}%"
     @property
     def gold_share(self) -> float:
-        pl, exp = self.__sum.capital_gain_jpy, self.__sum.exposure_jpy
-        return min((pl / exp) * 100, 100.0) if pl > 0 and exp > 0 else 0.0
+        pl, account = self.__sum.capital_gain_jpy, self.__account_value
+        return min((pl / account) * 100, 100.0) if pl > 0 and account > 0 else 0.0
     @property
     def slate_share(self) -> float: return 100.0 - self.gold_share
-    @property
-    def exposure_width_pct(self) -> float: return self.__sum.damper_coef * 100
     @property
     def safe_ratio_pct(self) -> float: return self.__sum.safe_ratio_pct
     @property

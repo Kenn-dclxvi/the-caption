@@ -1,10 +1,10 @@
 from typing import Any, Dict, Final, List
 
 from src.config.settings import VERSION
-from src.domain.ledger_schema import ShadowAssetRecord, ShadowLedger
+from src.domain.ledger_schema import CASH_EQUIVALENTS, ShadowAssetRecord, ShadowLedger
 from src.lib.models import Ledger, LedgerMeta, LedgerSummary, Position
 
-_CASH_CLASSES: Final[set[str]] = {"CASH", "CASH_EXTERNAL", "SHORT_TERM", "CASH_EQUIVALENTS"}
+_CASH_CLASSES: Final[set[str]] = {"CASH", "CASH_EXTERNAL", "SHORT_TERM", CASH_EQUIVALENTS}
 
 
 class ShadowLedgerAdapter:
@@ -16,7 +16,8 @@ class ShadowLedgerAdapter:
         cash_position = int(round(sum(position.value_jpy for position in assets if position.asset_class in _CASH_CLASSES)))
         class_totals = self._class_totals(assets)
         exposure = total_assets - cash_position
-        iron_bank = cash_position
+        cash_equivalents = class_totals.get(CASH_EQUIVALENTS)
+        iron_bank = cash_position - (cash_equivalents or 0)
         total_diff_jpy = int(round(sum(
             (record.diff_val_jpy or 0.0)
             for record in shadow_ledger.assets
@@ -41,6 +42,7 @@ class ShadowLedgerAdapter:
             total_ytd=self._weighted_period_pct(assets, "ytd"),
             exposure_jpy=exposure,
             iron_bank_jpy=iron_bank,
+            cash_equivalents_jpy=cash_equivalents,
             safe_ratio_pct=(iron_bank / total_assets * 100.0) if total_assets > 0 else 0.0,
             damper_coef=(exposure / total_assets) if total_assets > 0 else 0.0,
             weekly_high=exposure,
@@ -74,9 +76,12 @@ class ShadowLedgerAdapter:
         `meta` と `summary` は週次/月次の読み取り互換のため v3 形式を維持する。
         """
         legacy = self.to_legacy_ledger(shadow_ledger)
+        summary = dict(legacy.summary.__dict__)
+        if legacy.summary.cash_equivalents_jpy is None:
+            summary.pop("cash_equivalents_jpy")
         return {
             "meta": dict(legacy.meta.__dict__),
-            "summary": dict(legacy.summary.__dict__),
+            "summary": summary,
             "assets": [
                 self._to_canonical_asset(index, record)
                 for index, record in enumerate(shadow_ledger.assets, start=1)
@@ -118,7 +123,7 @@ class ShadowLedgerAdapter:
             id=asset_id,
             name=record.name,
             raw_name=record.name,
-            asset_class="SHORT_TERM" if is_cash else record.asset_class,
+            asset_class="SHORT_TERM" if is_cash and not record.is_cash_equivalent else record.asset_class,
             category="CASH" if is_cash else "INVESTMENT",
             quantity=float(record.units or 0.0),
             unit_price=price,

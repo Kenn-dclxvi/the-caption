@@ -391,6 +391,30 @@ def test_v4_engine_uses_today_when_target_date_is_omitted(harness):
     mocks["sender"].send.assert_called_once_with("CAPTION [2026-04-27]", "<html>v4</html>")
 
 
+def test_evening_recovery_delivers_once_without_replacing_canonical_ledger(harness, monkeypatch):
+    engine, mocks = harness
+    fallback = MagicMock()
+    engine._V4PortfolioEngine__price_fallback = fallback
+    fallback.pending_funds.side_effect = [{"FundA", "FundB"}, {"FundB"}]
+    fallback.delivery_ledger.side_effect = [None, _shadow(), _shadow()]
+    fallback.claim_delivery.side_effect = [True, False]
+    mocks["utils"].get_flag.return_value = None
+    with patch("src.app.v4_engine.datetime") as clock:
+        clock.now.return_value.strftime.return_value = "2026-04-25"
+        assert engine.run() is False
+        mocks["sender"].send.assert_not_called()
+        assert engine.run() is True
+        monkeypatch.setenv("CAPTION_FUND_PRICE_DELIVERY_ONLY", "1")
+        assert engine.run(target_date="2026-04-25") is False
+    assert fallback.refresh_primary.call_count == 2
+    assert mocks["history_updater"].refresh.call_args.kwargs["only_assets"] == {"FundB"}
+    fallback.record_delivery.assert_called_once_with("2026-04-25")
+    mocks["sender"].send.assert_called_once()
+    mocks["ingester"].run.assert_not_called()
+    mocks["ledger_repo"].save_document.assert_not_called()
+    mocks["utils"].set_flag.assert_called_once()
+
+
 def test_v4_engine_missing_prices_dispatch_as_provisional(harness):
     engine, mocks = harness
     missing_shadow = _positive_shadow_with_missing_asset()

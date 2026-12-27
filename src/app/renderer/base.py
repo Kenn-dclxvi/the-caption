@@ -52,7 +52,7 @@ class BaseRenderer:
                     </div>
                     <div style="margin-bottom: 24px; width: 100%;">
                         <div style="width: 100%; height: 12px; background-color: #f1f5f9; overflow: hidden; display: flex;">
-                            <div style="width: {{ sum.exposure_width_pct }}%; display: flex;">
+                            <div style="width: {{ sum.account_width_pct }}%; display: flex;">
                                 <div style="width: {{ sum.slate_share }}%; background-color: {{ c_slate }};"></div>
                                 <div style="width: {{ sum.gold_share }}%; background-color: {{ c_gold }};"></div>
                             </div>
@@ -63,8 +63,8 @@ class BaseRenderer:
                     <table border="0" cellpadding="0" cellspacing="0" style="width: 100%;">
                         <tr>
                             <td style="width: 33%; vertical-align: top;">
-                                <div style="font-size: 11px; color: {{ c_slate }}; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 4px;">Exposure</div>
-                                <div style="font-size: 20px; color: {{ c_ink }}; font-weight: 200; letter-spacing: -0.02em;">{{ sum.fmt_exposure }}</div>
+                                <div style="font-size: 11px; color: {{ c_slate }}; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 4px;">{{ sum.account_label }}</div>
+                                <div style="font-size: 20px; color: {{ c_ink }}; font-weight: 200; letter-spacing: -0.02em;">{{ sum.fmt_account_value }}</div>
                             </td>
                             <td style="width: 34%; vertical-align: top; text-align: center;">
                                 <div style="font-size: 11px; color: {{ c_slate }}; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 4px;">Iron Bank</div>

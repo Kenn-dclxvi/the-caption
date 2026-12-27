@@ -23,6 +23,7 @@ _mock_settings.DIR_COLLECTION_HISTORY = "data/collection/history"
 _mock_settings.MARKET_UNITS_CSV = "data/collection/market_units.csv"
 _mock_settings.EXTERNAL_ASSETS_JSON = "data/external_assets.json"
 _mock_settings.PORTFOLIO_BASIS_JSON = "data/portfolio_basis.json"
+_mock_settings.PORTFOLIO_HISTORY_RELATIVE_PATH = "portfolio_history/history.sqlite3"
 _mock_settings.LAST_SENT_FILE_COLLECTION = "data/last_sent_collection.txt"
 _mock_settings.LLM_PRIORITY_ORDER = ["claude", "google"]
 _mock_settings.CONTEXT_REPORT_THRESHOLD_PCT = 0.5

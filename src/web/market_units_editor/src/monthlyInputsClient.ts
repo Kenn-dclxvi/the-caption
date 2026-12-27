@@ -1,6 +1,7 @@
 import { ApiError, MarketUnitsStore } from "./marketUnitsClient";
 
 export type MonthlyResource = "external-assets" | "portfolio-basis";
+export const ACCOUNT_CASH = "CASH_EQUIVALENTS";
 interface ExternalEntry { entry_id: string | null; category: string; amount: string; name: string }
 interface BasisEntry { entry_id: string | null; total_acquisition_cost_jpy: string }
 export interface MonthlyDocument {
@@ -118,6 +119,7 @@ export class MonthlyInputsStore {
     const months = [...this.state.items.map((row) => row.month), ...this.state.emptyMonths].sort(sortMonthKeys);
     const item = id === undefined ? { ...EMPTY, month: months.find((month) => month !== "default") ?? "default", draft_id: this.uuid() }
       : this.state.items.find((row) => row.draft_id === id);
+    if (this.resource === "external-assets" && item?.category === ACCOUNT_CASH) return;
     if (item) this.update({ form: { item: { ...item }, targetId: id ?? null, epoch: this.state.epoch }, notice: null });
   };
   updateForm = (patch: Partial<MonthlyDraft>) => {
@@ -131,6 +133,9 @@ export class MonthlyInputsStore {
       this.message("This form belongs to an older version. Copy your edits, cancel, and reopen the current entry before applying changes."); return;
     }
     const item = { ...form.item, month: form.item.month.trim(), category: form.item.category.trim(), name: form.item.name.trim() };
+    if (this.resource === "external-assets" && item.category === ACCOUNT_CASH) {
+      this.message("Cash Equivalents are updated by the account import."); return;
+    }
     if (item.month !== "default" && !/^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$/.test(item.month)) {
       this.message("Month must be YYYY-MM (0001–9999, 01–12) or default."); return;
     }
@@ -155,6 +160,8 @@ export class MonthlyInputsStore {
   };
   deleteItem = (id: string) => {
     if (!this.canEdit) return;
+    if (this.resource === "external-assets" && this.state.items.some(
+      (row) => row.draft_id === id && row.category === ACCOUNT_CASH)) return;
     this.update({ items: this.state.items.filter((row) => row.draft_id !== id), dirty: true });
     this.message("Entry removed from the draft. Save to Server to persist changes.", "info");
   };
