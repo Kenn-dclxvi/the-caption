@@ -21,8 +21,10 @@ class _Direct(urllib.request.HTTPRedirectHandler):
 def _get(url: str, limit: int) -> bytes:
     with urllib.request.build_opener(_Direct).open(url, timeout=10) as response:
         require(response.geturl() == url and response.status == 200, "unexpected_daiwa_response")
+        length = response.headers.get("Content-Length")
         raw = response.read(limit + 1)
-    require(0 < len(raw) <= limit, "invalid_daiwa_size")
+    require(0 < len(raw) <= limit and (length is None or length.strip() == str(len(raw))),
+            "invalid_daiwa_size")
     return raw
 
 

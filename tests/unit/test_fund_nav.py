@@ -1,5 +1,6 @@
 import csv
 from datetime import date
+from http.client import IncompleteRead
 import json
 from unittest.mock import patch
 
@@ -8,6 +9,7 @@ import pytest
 from src.domain.fund_nav import Quote, daiwa_pdf_url, daiwa_quote
 from src.domain.fund_price_fallback import FundPriceError
 from src.infra.collection_history_updater import CollectionHistoryUpdater
+from src.infra.daiwa_nav import _get
 from src.infra.fund_nav_history import save_quotes
 
 
@@ -39,7 +41,31 @@ def test_exact_nav_not_reinvestment_price():
             daiwa_quote(bad, DAY, "0001", "Aファンド", "A")
 
 
-def test_single_pdf_per_refresh_and_partial_availability(monkeypatch, tmp_path):
+def test_daiwa_does_not_parse_short_http_body():
+    url = "https://www.daiwa-am.co.jp/"
+    with patch("src.infra.daiwa_nav.urllib.request.build_opener") as opener:
+        response = opener.return_value.open.return_value.__enter__.return_value
+        response.geturl.return_value = url
+        response.status = 200
+        response.read.return_value = b"abc"
+        response.headers = {"Content-Length": "4"}
+        with pytest.raises(FundPriceError, match="invalid_daiwa_size"):
+            _get(url, 10)
+        response.headers = {}
+        assert _get(url, 10) == b"abc"
+
+
+def test_csv_selects_only_the_unambiguous_ordinary_nav():
+    parse = CollectionHistoryUpdater()._parse_nav_bytes
+    for col in ("基準価額", "基準価額（円）", "基準価額(円)"):
+        raw = f"基準日,基準価額（分配金再投資）,{col}\n20260507,77777,12348\n"
+        assert parse(raw.encode())["基準価額"].tolist() == [12348]
+    for columns in ("基準価額,基準価額", "基準価額(円),基準価額", "基準価額(再投資),前日比"):
+        assert parse(f"基準日,{columns}\n20260507,111,222\n".encode()) is None
+
+
+@pytest.mark.parametrize("failure", [OSError(), IncompleteRead(b"partial")])
+def test_single_pdf_per_refresh_and_partial_availability(monkeypatch, tmp_path, failure):
     rows = ["name,asset_class,currency,units,source_symbol,audit_match_key,csv_url"]
     rules = {}
     for i, name in enumerate(("A", "B"), 1):
@@ -51,7 +77,7 @@ def test_single_pdf_per_refresh_and_partial_availability(monkeypatch, tmp_path):
     hist = tmp_path / "history"
     update = CollectionHistoryUpdater(str(master), str(hist), jp_market_date=lambda _: DAY.isoformat())
     with patch("src.infra.collection_history_updater.fetch_table",
-               side_effect=[OSError(), TABLE.replace("Bファンド", "別ファンド"), TABLE]) as read:
+               side_effect=[failure, TABLE.replace("Bファンド", "別ファンド"), TABLE]) as read:
         update.refresh("2026-05-09")
         read.assert_called_once_with(DAY)
         assert not hist.exists()

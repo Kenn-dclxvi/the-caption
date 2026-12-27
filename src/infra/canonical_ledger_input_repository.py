@@ -58,7 +58,8 @@ class CanonicalLedgerInputRepository:
             if balance["source_date"][:7] == target_date[:7]:
                 return None
             return balance
-        return None
+        # Only a verified current-month pair permits the caller to use current inputs.
+        raise ValueError("no verified monthly import receipts")
 
     def resolve_snapshot_path(self, target_date: str, snapshot_dir: Optional[str]) -> str:
         return snapshot_path(target_date, snapshot_dir)

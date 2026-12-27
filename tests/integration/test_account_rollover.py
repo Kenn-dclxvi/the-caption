@@ -127,6 +127,18 @@ def test_failed_first_session_then_first_verified_zero_and_frozen_evening(transi
     assert replay.assets == waiting.assets and replay.total_return_jpy == waiting.total_return_jpy
 
 
+@pytest.mark.parametrize("history_only", [True, False])
+def test_prefilled_month_cannot_replace_missing_verified_pair(transition, history_only):
+    external, basis, observations, build = transition
+    save(external, "2026-12-30", {"2026-12": {"items": [cash("20")]},
+                                  "2027-01": {"items": [cash("999")]}})
+    save(basis, "2026-12-30", {"2027-01": basis.row("12345")})
+    if history_only:
+        history(observations, "2027-01-01", "12345")
+    with pytest.raises(CanonicalLedgerInputError, match="Cannot verify previous account balance"):
+        build("2027-01-01")
+
+
 @pytest.mark.parametrize("problem", ["mismatch", "multiple", "missing", "legacy"])
 def test_does_not_infer_a_balance_from_inconsistent_receipts(transition, problem):
     external, basis, observations, build = transition

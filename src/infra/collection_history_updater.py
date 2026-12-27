@@ -6,6 +6,7 @@ import subprocess
 import urllib.parse
 import urllib.request
 from datetime import date, timedelta
+from http.client import HTTPException
 from typing import Any, Callable, Dict, Final, List, Optional, Set
 
 import pandas as pd
@@ -79,7 +80,7 @@ class CollectionHistoryUpdater:
     def _refresh_daiwa(self, funds, day: date) -> None:
         try:
             table = fetch_table(day)
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        except (OSError, ValueError, HTTPException, subprocess.SubprocessError) as exc:
             logger.warning("[Guard] Daiwa list unavailable for %s (%s)", day, type(exc).__name__)
             return
         points = []
@@ -316,11 +317,17 @@ class CollectionHistoryUpdater:
             for skip in [0, 1]:
                 try:
                     text = raw_bytes.decode(encoding)
-                    df = pd.read_csv(io.StringIO(text), on_bad_lines="skip", skiprows=skip, dtype=str)
-                    date_col = next((c for c in df.columns if "基準日" in c), None)
-                    nav_col = next((c for c in df.columns if c.strip().startswith("基準価額")), None)
-                    if date_col is None or nav_col is None:
+                    # Inspect the original header before pandas renames duplicate columns.
+                    stream = io.StringIO(text.lstrip("\ufeff"))
+                    if skip:
+                        stream.readline()
+                    header = next(csv.reader(stream))
+                    dates = [c for c in header if "基準日" in c]
+                    prices = [c for c in header if c.strip() in {"基準価額", "基準価額（円）", "基準価額(円)"}]
+                    if len(dates) != 1 or len(prices) != 1:
                         continue
+                    date_col, nav_col = dates[0], prices[0]
+                    df = pd.read_csv(io.StringIO(text), on_bad_lines="skip", skiprows=skip, dtype=str)
 
                     raw_dates = df[date_col].str.strip()
                     parsed = pd.to_datetime(raw_dates, format="%Y%m%d", errors="coerce")

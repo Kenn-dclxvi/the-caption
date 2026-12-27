@@ -60,7 +60,7 @@ class CanonicalLedgerInputStore(Protocol):
         ...
 
     def read_account_carry(self, external_path: str, basis_path: str, target_date: str) -> Optional[AccountCarry]:
-        """月初の未同期期間だけ、前回照合された口座入力を返す。"""
+        """前回照合された口座入力を返す。当月照合済みなら None、照合実績がなければ例外。"""
         ...
 
     def resolve_snapshot_path(self, target_date: str, snapshot_dir: Optional[str]) -> str:
